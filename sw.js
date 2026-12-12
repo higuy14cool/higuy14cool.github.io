@@ -1,4 +1,4 @@
-const CACHE = 'city-life-v1';
+const CACHE = 'city-life-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-64.png'];

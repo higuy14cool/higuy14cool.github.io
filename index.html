@@ -76,6 +76,7 @@ select,input[type=text]{background:#0d1730;color:#fff;border:1px solid #334;bord
  <button class="btn" onclick="saveGame(true)">💾 Save</button>
 </div>
 <div id="prompt"></div>
+<div id="alertBanner" style="display:none;position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(190,25,25,.94);color:#fff;padding:9px 16px;border-radius:12px;font-weight:800;font-size:15px;box-shadow:0 6px 22px rgba(0,0,0,.45);text-align:center;max-width:92vw"></div>
 <div id="dialogue"><h4 id="dlgName">Neighbor</h4><p id="dlgText"></p><button class="btn primary" onclick="closeDlg()">👋 Thanks!</button></div>
 <div id="toast"></div>
 <div id="helpbar"><b>Move</b> WASD / Arrows &nbsp;·&nbsp; <b>E</b> enter / work / drive &nbsp;·&nbsp; <b>F</b> talk &nbsp;·&nbsp; <b>J</b> jobs &nbsp;·&nbsp; <b>M</b> map/shop<br>Walk to a building's glowing entrance, press E. Drive your car with WASD.</div>
@@ -97,7 +98,7 @@ select,input[type=text]{background:#0d1730;color:#fff;border:1px solid #334;bord
 🚶 <b>WASD / Arrow keys</b> (or joystick) to walk. <b>E</b> to interact &amp; drive. <b>F</b> to chat with people. <b>J</b> jobs, <b>M</b> shop.<br><br>
 💼 <b>Jobs:</b> Firefighter 🔥 · Doctor 🩺 · Soccer ⚽ · Basketball 🏀 · Baseball ⚾ · Police 🚓 · Chef 👨‍🍳 · Teacher 🍎 · Builder 🏗️ · Delivery 📦<br><br>
 🚗 Your starter car is parked by your house — press E next to it to drive around the huge city!<br><br>
-💰 Earn money at work, buy outfits, faster cars, food and fun stuff at the Mall. Sleep at home (glowing house) to start a new day with full energy.<br><br>
+💰 Earn money at work, buy outfits, faster cars, food and fun stuff at the Mall. Sleep at home (glowing house) to start a new day with full energy.<br><br>🚒 <b>Firefighters:</b> the Fire Chief calls when a fire breaks out — get there and <b>hold E</b> to spray it out within <b>2 minutes</b>!<br>🚓 <b>Police:</b> chase robber cars and pull over speeders (fines up to $50) from your cruiser.<br>⚠️ <b>Drive carefully!</b> Run a person over and you go to <b>jail for 10 minutes</b>!<br><br>
 ☀️🌙 Watch the sky change from morning to night as you play.</p>
 <button class="btn primary" onclick="closeOverlay('helpOverlay')">▶ Start exploring</button></div></div>
 
@@ -153,12 +154,12 @@ roadsX.forEach(x=>{for(let y=80;y<H;y+=210){lamps.push({x:x-ROAD/2-10,y});lamps.
 roadsY.forEach(y=>{for(let x=80;x<W;x+=210){lamps.push({x:x,y:y-ROAD/2-10});}});
 
 const JOBS=[
-{id:'firefighter',icon:'🚒',name:'Firefighter',pay:190,place:'fire',desc:'Rush to fires and spray them out before they spread!',game:'fires'},
+{id:'firefighter',icon:'🚒',name:'Firefighter',pay:190,place:'fire',desc:'The chief calls when fires break out anywhere in the city. Drive there and put the fire out within 2 minutes!',game:'fires'},
 {id:'doctor',icon:'🩺',name:'Doctor',pay:360,place:'hospital',desc:'Diagnose patients and pick the right treatment.',game:'doctor'},
 {id:'soccer',icon:'⚽',name:'Soccer Player',pay:310,place:'stadiumSoccer',desc:'ProKick-style penalties: aim, power, beat the keeper!',game:'soccer'},
 {id:'basketball',icon:'🏀',name:'Basketball Player',pay:330,place:'stadiumBasket',desc:'Dunkin-Hoops shooting: stop the arc meter in the green!',game:'basketball'},
 {id:'baseball',icon:'⚾',name:'Baseball Player',pay:290,place:'stadiumBaseball',desc:'Time your swing as the pitch hits the plate. Homerun!',game:'baseball'},
-{id:'police',icon:'🚓',name:'Police Officer',pay:210,place:'police',desc:'Stop speeders: hit the brake button in the zone.',game:'timing',obj:'🚓',verb:'PULL OVER!'},
+{id:'police',icon:'🚓',name:'Police Officer',pay:210,place:'police',desc:'Chase robbers and pull over speeders. Fines are up to $50!',game:'timing',obj:'🚓',verb:'PULL OVER!'},
 {id:'chef',icon:'👨‍🍳',name:'Chef',pay:160,place:'chef',desc:'Serve dishes perfectly timed, chef!',game:'timing',obj:'🍝',verb:'SERVE!'},
 {id:'teacher',icon:'🍎',name:'Teacher',pay:180,place:'school',desc:'Teach the class — nail the lesson timing.',game:'timing',obj:'🍎',verb:'TEACH!'},
 {id:'builder',icon:'🏗️',name:'Construction Worker',pay:170,place:'builder',desc:'Pour concrete right on the line.',game:'timing',obj:'🏗️',verb:'POUR!'},
@@ -184,7 +185,7 @@ const SHOP=[
 
 // ============ STATE ============
 let S=null;
-function defaultState(name){return{name:name||'Alex',money:500,energy:85,day:1,clock:8*60,level:1,xp:0,job:null,inv:[],carTier:1,shirt:'#3b82f6',pants:'#334155',speedBoost:false,xpTotal:0};}
+function defaultState(name){return{name:name||'Alex',money:500,energy:85,day:1,clock:8*60,level:1,xp:0,job:null,inv:[],carTier:1,shirt:'#3b82f6',pants:'#334155',speedBoost:false,xpTotal:0,jailMin:0};}
 function saveGame(notify){try{localStorage.setItem('newMetropolis',JSON.stringify({s:S,p:{x:P.x,y:P.y}}));if(notify)toast('💾 Saved! Your city life is safe.');}catch(e){}}
 function loadGame(){try{let d=JSON.parse(localStorage.getItem('newMetropolis'));if(d&&d.s){S=Object.assign(defaultState(),d.s);if(d.p){P.x=d.p.x;P.y=d.p.y;}return true;}}catch(e){}return false;}
 
@@ -282,12 +283,19 @@ function inRoad(x,y){return roadsX.some(r=>Math.abs(x-r)<ROAD/2)||roadsY.some(r=
 function collide(nx,ny){ // buildings block (except you can be near entrance)
  for(let b of BUILDINGS){let t=b.tall;if(nx>b.x-8&&nx<b.x+b.w+8&&ny>b.y-30-Math.min(t,50)&&ny<b.y+b.h+6)return true;}return false;}
 function nearestBuilding(){let best=null,bd=1e9;for(let b of BUILDINGS){let d=Math.hypot(P.x-b.ex,P.y-b.ey);if(d<110&&d<bd){bd=d;best=b;}}return best;}
-function nearestNPC(){let best=null,bd=1e9;for(let n of npcs){let d=dist(P,n);if(d<80&&d<bd){bd=d;best=n;}}return best;}
+function nearestNPC(){let best=null,bd=1e9;for(let n of npcs){if(n.knocked)continue;let d=dist(P,n);if(d<80&&d<bd){bd=d;best=n;}}return best;}
 
 function update(dt){
  if(!started||!S)return;
  // clock: 1 game hour per ~25 sec real
  S.clock+=dt*2.4; if(S.clock>=24*60){S.clock-=24*60;S.day++;S.energy=100;toast('🌅 Day '+S.day+'! Fully rested after sleep.');}
+ if(S.jailMin>0){ // serving 10 (in-game) minutes in jail: city time races by while locked up
+   S.jailMin=Math.max(0,S.jailMin-dt*(10/30)); S.clock+=dt*20;
+   if(S.jailMin<=0)releaseFromJail();
+   $('prompt').style.display='none'; updateEmergencyHUD(); updateHUD(); return;
+ }
+ updateEmergency(dt);
+ checkRunOver();
  let mv={x:0,y:0};
  if(keys['arrowleft']||keys['a'])mv.x-=1; if(keys['arrowright']||keys['d'])mv.x+=1;
  if(keys['arrowup']||keys['w'])mv.y-=1; if(keys['arrowdown']||keys['s'])mv.y+=1;
@@ -317,7 +325,7 @@ function update(dt){
  // vertical cars stored with x as their road x? normalize: ensure c.r is road coord
  for(let c of cars){if(!c.horiz){c.rx=c.r;}}
  // NPC wander
- for(let n of npcs){if(n.pause>0){n.pause-=dt;continue;}
+ for(let n of npcs){if(n.knocked)continue;if(n.pause>0){n.pause-=dt;continue;}
    let d=Math.hypot(n.tx-n.x,n.ty-n.y);
    if(d<10||Math.random()<.002){let onRoad=Math.random()<.7;if(onRoad){let r=pick(roadsX);n.tx=r+pick([-68,68])+R(-8,8);n.ty=R(60,H-60);}else{n.tx=R(80,W-80);n.ty=R(80,H-80);}if(Math.random()<.3)n.pause=R(2,7);}
    else{n.x+=(n.tx-n.x)/d*n.speed;n.y+=(n.ty-n.y)/d*n.speed;n.walk+=dt*9;}
@@ -327,7 +335,11 @@ function update(dt){
  // prompt
  let pr=$('prompt'),html='';
  let nb=nearestBuilding(), nn=nearestNPC();
- if(P.driving)html='<b>E</b> Park / get out';
+ if(S.jailMin>0)html='🚔 You are in <b>JAIL</b> — sit tight!';
+ else if(EM&&EM.type==='fire'&&!P.driving&&Math.hypot(P.x-EM.x,P.y-EM.y)<170)html='<b>HOLD E</b> 💦 Spray water on the fire!';
+ else if(EM&&EM.type==='fire'&&Math.hypot(P.x-EM.x,P.y-EM.y)<170)html='🚒 Get out (E) and hold E to spray!';
+ else if(P.driving)html='<b>E</b> Park / get out';
+ else if(S.job==='police'&&policeCar.active&&Math.hypot(P.x-policeCar.x,P.y-policeCar.y)<95)html='<b>E</b> Drive police cruiser 🚓';
  else if(nb){let j=JOBS.find(j=>j.place===nb.type);
    if(nb.type==='shop')html='<b>E</b> Enter Metropolis Mall';
    else if(nb.type==='home')html='<b>E</b> Rest at home (new day, full energy)';
@@ -392,6 +404,7 @@ function render(){
  for(let c of cars){let x,y,ang;if(c.horiz){x=c.x;y=c.r+c.off;ang=c.dir>0?0:Math.PI;}else{x=c.r+c.off;y=c.y;ang=c.dir>0?Math.PI/2:-Math.PI/2;}if(Math.abs(x-cam.x)>VW/2+100||Math.abs(y-cam.y)>VH/2+100)continue;drawCar(x,y,ang,c.color,c.kind);}
  // my parked/driven car
  if(!P.driving){let glow=Math.sin(Date.now()/250)>0;if(glow){ctx.strokeStyle='rgba(255,209,102,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(myCar.x,myCar.y,48+Math.sin(Date.now()/200)*6,0,7);ctx.stroke();}drawCar(myCar.x,myCar.y,-Math.PI/2,['','#38bdf8','#f97316','#e11d48'][S.carTier],S.carTier===1?0:S.carTier);}
+ else if(P.inPolice){drawCar(P.x,P.y,P.carAngle,'#f8fafc',1);}
  else{drawCar(P.x,P.y,P.carAngle,['','#38bdf8','#f97316','#e11d48'][S.carTier],S.carTier===1?0:S.carTier);}
  // NPCs
  for(let n of npcs){if(Math.abs(n.x-cam.x)>VW/2+80||Math.abs(n.y-cam.y)>VH/2+80)continue;drawPerson(n.x,n.y,n);}
@@ -399,12 +412,14 @@ function render(){
  if(!P.driving)drawPerson(P.x,P.y,{shirt:S.shirt,pants:S.pants,skin:'#f2c9a0',hair:'#3a2312',walk:P.walk,label:'⭐ '+S.name});
  // fx
  for(let h of heartFx){ctx.font='20px Arial';ctx.textAlign='center';ctx.globalAlpha=clamp(h.life,0,1);ctx.fillText(h.e,h.x,h.y);ctx.globalAlpha=1;}
+ drawEmergencies();
  // night/day tint
  let hr=S.clock/60;let tint=0;
  if(hr>=18&&hr<20)tint=(hr-18)/2*0.28; else if(hr>=20||hr<5)tint=0.38; else if(hr>=5&&hr<7)tint=(7-hr)/2*0.3;
  if(hr>=6&&hr<8)tint=Math.max(0,tint-(hr-6)*0.1);
  if(tint>0){ctx.fillStyle=`rgba(10,18,60,${tint})`;ctx.fillRect(cx,cy,VW,VH);}
  ctx.restore();
+ drawAlertArrow();
  drawMinimap();
 }
 function drawMinimap(){
@@ -414,13 +429,18 @@ function drawMinimap(){
  BUILDINGS.forEach(b=>{g.fillStyle=b.type==='home'?'#ff8a3d':(S.job&&jobPlace(S.job)===b)?'#ffd166':'rgba(255,255,255,.65)';g.fillRect(b.x*sx,b.y*sy,Math.max(3,b.w*sx),Math.max(3,b.h*sy));});
  g.fillStyle='#38bdf8';g.beginPath();g.arc(myCar.x*sx,myCar.y*sy,3,0,7);g.fill();
  g.fillStyle='#fff';g.strokeStyle='#e11d48';g.lineWidth=2;g.beginPath();g.arc(P.x*sx,P.y*sy,4.5,0,7);g.fill();g.stroke();
+ if(EM){let tp=emTargetPos();if(tp){g.fillStyle=Math.sin(Date.now()/200)>0?'#ff2222':'#ffbb00';g.beginPath();g.arc(clamp(tp.x*sx,3,167),clamp(tp.y*sy,3,125),5,0,7);g.fill();}}
  g.fillStyle='#fff';g.font='700 9px Arial';g.fillText('YOU',4,11);
 }
 // ============ INTERACTION ============
 function closeDlg(){$('dialogue').style.display='none';}
-function talk(){let n=nearestNPC();if(!n)return;$('dlgName').textContent=n.name+' · neighbor';$('dlgText').textContent='“'+n.say+'”';$('dialogue').style.display='block';spawnHeart(n.x,n.y-30,'💬');setTimeout(closeDlg,6000);}
+function showDlg(name,text,btns){$('dialogue').innerHTML='<h4 id="dlgName">'+name+'</h4><p id="dlgText">'+text+'</p>'+(btns||'<button class="btn primary" onclick="closeDlg()">👋 Thanks!</button>');$('dialogue').style.display='block';}
+function talk(){let n=nearestNPC();if(!n||n.knocked)return;showDlg(n.name+' · neighbor','“'+n.say+'”');spawnHeart(n.x,n.y-30,'💬');setTimeout(closeDlg,6000);}
 function interact(){
- if(P.driving){P.driving=false;P.speed=0;myCar.x=P.x;myCar.x=P.x;toast('🅿️ Parked. Car saved here.');saveGame();return;}
+ if(S&&S.jailMin>0)return;
+ if(EM&&EM.type==='fire'&&!P.driving&&Math.hypot(P.x-EM.x,P.y-EM.y)<170)return; // holding E sprays (see update)
+ if(P.driving){P.driving=false;P.speed=0;if(P.inPolice){policeCar.x=P.x;policeCar.y=P.y;P.inPolice=false;toast('🅿️ Cruiser parked.');}else{myCar.x=P.x;myCar.y=P.y;toast('🅿️ Parked. Car saved here.');}saveGame();return;}
+ if(S.job==='police'&&policeCar.active&&Math.hypot(P.x-policeCar.x,P.y-policeCar.y)<95){P.driving=true;P.inPolice=true;P.carAngle=-Math.PI/2;P.speed=0;P.x=policeCar.x;P.y=policeCar.y;toast('🚓 Driving the police cruiser! Chase the suspect car and stay close to bust it.');return;}
  let nb=nearestBuilding();
  if(nb){
    let j=JOBS.find(j=>j.place===nb.type);
@@ -460,6 +480,168 @@ function openShop(){
  let inv=$('invList');inv.innerHTML=S.inv.length?S.inv.map(id=>{let it=SHOP.find(s=>s.id===id);return '<span class="invchip">'+(it?it.icon+' '+it.name:id)+'</span>'}).join(''):'<span class="sub">Nothing yet — go earn some money! 💼</span>';
  $('shopOverlay').style.display='flex';
 }
+
+// ============ EMERGENCIES: fires, police chases, speeders, jail ============
+let EM=null, emTimer=14, ac=null;
+const policeCar={x:-500,y:-500,active:false};
+const robber={horiz:true,r:550,x:0,y:0,dir:1,off:26,speed:6.2,active:false,turnCd:0};
+function siren(f){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();let o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f||880;g.gain.value=.06;o.connect(g);g.connect(ac.destination);o.start();setTimeout(()=>{o.frequency.value=(f||880)*0.7;},150);setTimeout(()=>o.stop(),320);}catch(e){}}
+function earnMoney(amount,xpGain,label){
+ S.money+=amount;S.energy=clamp(S.energy-10,0,100);
+ if(xpGain){S.xp+=xpGain;while(S.xp>=100){S.xp-=100;S.level++;toast('⭐ LEVEL UP! You are now level '+S.level+' — salaries increased!');}}
+ saveGame();updateHUD();
+ toast(label+' Earned <b>$'+amount+'</b>'+(xpGain?' (+'+xpGain+' XP)':'')+'.',5000);
+}
+function carPos(c){return c.horiz?{x:c.x,y:c.r+c.off}:{x:c.r+c.off,y:c.y||0};}
+function emTargetPos(){if(!EM)return null;if(EM.type==='fire')return{x:EM.x,y:EM.y};if(EM.type==='robber')return carPos(robber);if(EM.type==='speeder')return carPos(EM.car);return null;}
+function overlayOpen(){return ['workOverlay','jobsOverlay','shopOverlay','helpOverlay'].some(id=>$(id).style.display==='flex');}
+function spawnFire(){
+ let b=pick(BUILDINGS.filter(x=>x.type!=='home'&&x.type!=='dealer'));
+ EM={type:'fire',x:b.ex+R(-30,30),y:b.ey+70,place:b.name,progress:0,deadline:Date.now()+120000};
+ siren(880);setTimeout(()=>siren(880),400);
+ showDlg('👨‍🚒 Fire Chief (phone)','🚨 <b>Fire at '+b.name+'!</b> Get there fast and hold <b>E</b> to spray it out. You have only <b>2:00</b> before it spreads!','<button class="btn primary" onclick="closeDlg()">🚒 On my way!</button>');
+}
+function spawnPoliceCruiser(){
+ let ry=roadsY.reduce((a,c)=>Math.abs(c-P.y)<Math.abs(a-P.y)?c:a,roadsY[0]);
+ let rx=roadsX.reduce((a,c)=>Math.abs(c-P.x)<Math.abs(a-P.x)?c:a,roadsX[0]);
+ if(Math.abs(P.y-ry)<Math.abs(P.x-rx)){policeCar.x=P.x;policeCar.y=ry+42;}else{policeCar.x=rx+42;policeCar.y=P.y;}
+ policeCar.active=true;
+}
+function spawnRobber(){
+ let horiz=Math.random()<.6, r=pick(horiz?roadsY:roadsX);
+ robber.horiz=horiz;robber.r=r;robber.dir=Math.random()<.5?1:-1;robber.off=robber.dir>0?26:-26;robber.speed=6.2;robber.turnCd=0;
+ if(horiz){robber.x=clamp(P.x-robber.dir*520,60,W-60);}else{robber.y=clamp(P.y-robber.dir*520,60,H-60);}
+ robber.active=true; EM={type:'robber',progress:0};
+ spawnPoliceCruiser(); siren(660);
+ toast('🚨 <b>ROBBERY!</b> A getaway car is fleeing! Your cruiser is parked nearby — chase it and stay close to bust the robber!',7000);
+}
+function spawnSpeeder(){
+ let c=pick(cars); if(!c)return;
+ EM={type:'speeder',car:c,base:c.speed,progress:0,kmh:Math.round(R(95,135))};
+ c.speed=c.base*1.9; spawnPoliceCruiser(); siren(990);
+ toast('🚓 <b>SPEEDER!</b> Radar clocked a car at <b>'+EM.kmh+' km/h</b> in a 60 zone! Pull alongside it in your cruiser to make it stop, then fine the driver (max $50).',7000);
+}
+function cancelEM(spokesperson){
+ if(EM&&EM.type==='speeder'&&EM.car)EM.car.speed=EM.base;
+ EM=null;robber.active=false;emTimer=R(30,55);
+ if(spokesperson)toast(spokesperson,4500);
+}
+function endSpeeder(fine){
+ let v=EM.kmh; EM.car.speed=EM.base; EM=null; emTimer=R(30,55);
+ if(fine){earnMoney(fine,10,'🎫 Speeding driver fined $'+fine+' for going '+v+' km/h in a 60 zone! Nice work, officer!');showDlg('🎫 Ticket issued','The driver paid a <b>$'+fine+' fine</b> (max $50) and is driving away slowly. Drive safe out there!');}
+ else{toast('👋 You let the speeder off with a warning.',3500);}
+}
+function fineSpeederDialog(){
+ let v=EM.kmh, fine=clamp(Math.round(15+(v-80)),15,50);
+ showDlg('🚓 Driver pulled over','“Okay okay, officer, I was going <b>'+v+' km/h</b>! I was late for work!”<br>Issue the ticket — the fine is capped at <b>$50</b>.',
+ '<button class="btn green" onclick="fineSpeeder('+fine+')">🎫 Issue $'+fine+' ticket</button> <button class="btn" onclick="closeDlg();endSpeeder(0)">Let them go</button>');
+}
+function fineSpeeder(f){closeDlg();endSpeeder(f);}
+function updateEmergency(dt){
+ // job changed -> chief/dispatch cancels
+ if(EM&&((EM.type==='fire'&&S.job!=='firefighter')||(EM.type!=='fire'&&S.job!=='police')))cancelEM('📻 Dispatch: emergency stood down — you are no longer on that duty.');
+ if(!EM&&!overlayOpen()&&(S.job==='firefighter'||S.job==='police')){
+   emTimer-=dt;
+   if(emTimer<=0){ if(S.job==='firefighter')spawnFire(); else if(Math.random()<.5)spawnRobber(); else spawnSpeeder(); }
+ }
+ if(EM&&EM.type==='fire'){
+   let left=EM.deadline-Date.now();
+   if(left<=0){cancelEM('🔥💨 The fire spread out of control... The chief is NOT happy. No pay this time — respond faster next call!');S.energy=clamp(S.energy-15,0,100);siren(220);updateEmergencyHUD();return;}
+   let d=Math.hypot(P.x-EM.x,P.y-EM.y);
+   if(!P.driving&&d<170&&keys['e']){EM.progress+=dt/2.5;spawnHeart(EM.x+R(-30,30),EM.y-30,'💦');if(Math.random()<.5)spawnHeart(EM.x+R(-40,40),EM.y-50,'🔥');
+     if(EM.progress>=1){let pay=Math.round(190*(1+(S.level-1)*0.15));let where=EM.place;EM=null;emTimer=R(35,70);earnMoney(pay,14,'🧯 Fire at '+where+' is OUT! Great work, firefighter!');siren(1174);updateEmergencyHUD();return;}
+   }
+ }
+ if(EM&&EM.type==='robber'&&robber.active){
+   robber.turnCd-=dt;
+   if(robber.horiz){robber.x+=robber.dir*robber.speed;if(robber.x>W+60)robber.x=-60;if(robber.x<-60)robber.x=W+60;
+     if(robber.turnCd<=0)for(let rx of roadsX){if(Math.abs(robber.x-rx)<robber.speed&&Math.random()<.4){robber.horiz=false;robber.r=rx;robber.y=robber.x;robber.dir=Math.random()<.5?1:-1;robber.off=robber.dir>0?26:-26;robber.turnCd=3;break;}}}
+   else{robber.y+=robber.dir*robber.speed;if(robber.y>H+60)robber.y=-60;if(robber.y<-60)robber.y=H+60;
+     if(robber.turnCd<=0)for(let ry of roadsY){if(Math.abs(robber.y-ry)<robber.speed&&Math.random()<.4){robber.horiz=true;robber.r=ry;robber.x=robber.y;robber.dir=Math.random()<.5?1:-1;robber.off=robber.dir>0?26:-26;robber.turnCd=3;break;}}}
+   let rp=carPos(robber), d=Math.hypot(P.x-rp.x,P.y-rp.y);
+   if(d<135){EM.progress+=dt/2.5;if(Math.random()<.3)spawnHeart(P.x,P.y+30,'🚔');
+     if(EM.progress>=1){EM=null;robber.active=false;emTimer=R(35,70);let pay=Math.round(200*(1+(S.level-1)*0.15));earnMoney(pay,16,'🚔 Robber arrested in a high-speed chase!');siren(1174);updateEmergencyHUD();return;}
+   } else EM.progress=Math.max(0,EM.progress-dt*.25);
+ }
+ if(EM&&EM.type==='speeder'){
+   let sp=carPos(EM.car), d=Math.hypot(P.x-sp.x,P.y-sp.y);
+   if(P.driving&&d<125){EM.progress+=dt/2;
+     if(EM.progress>=1){fineSpeederDialog();EM.progress=0;updateEmergencyHUD();return;}
+   } else EM.progress=Math.max(0,EM.progress-dt*.3);
+ }
+ updateEmergencyHUD();
+}
+function updateEmergencyHUD(){
+ let b=$('alertBanner');
+ if(S.jailMin>0){b.style.display='block';b.style.background='rgba(49,28,99,.96)';b.innerHTML='🚔🚨 IN JAIL — '+Math.ceil(S.jailMin)+' game-minutes left of your 10-minute sentence! (time flies while locked up)';return;}
+ if(!EM){b.style.display='none';return;}
+ let tp=emTargetPos(), d=tp?Math.round(Math.hypot(P.x-tp.x,P.y-tp.y)/10):0;
+ b.style.display='block';
+ if(EM.type==='fire'){let s=Math.max(0,Math.ceil((EM.deadline-Date.now())/1000));b.style.background='rgba(190,25,25,.94)';b.innerHTML='🔥 FIRE at '+EM.place+'! '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' left · '+d+'m away · hold E to spray 💦 ('+Math.round(EM.progress*100)+'%)';}
+ else if(EM.type==='robber'){b.style.background='rgba(190,25,25,.94)';b.innerHTML='🚨 CHASE THE ROBBER! Stay close to bust them · '+d+'m · bust '+Math.round(EM.progress*100)+'%';}
+ else{b.style.background='rgba(180,90,0,.95)';b.innerHTML='🚓 SPEEDER at '+EM.kmh+' km/h! Pull alongside to stop them · '+d+'m · stop '+Math.round(EM.progress*100)+'%';}
+}
+function drawEmergencies(){
+ let now=Date.now();
+ // parked police cruiser with flashing lights
+ if(policeCar.active&&!P.inPolice){ctx.save();ctx.translate(policeCar.x,policeCar.y);drawCar(0,0,0,'#f8fafc',1);ctx.restore();
+   ctx.font='22px Arial';ctx.textAlign='center';ctx.fillText('🚓',policeCar.x,policeCar.y-34);
+   if(Math.floor(now/300)%2){ctx.fillStyle='rgba(255,40,40,.85)';ctx.beginPath();ctx.arc(policeCar.x-8,policeCar.y-22,6,0,7);ctx.fill();}else{ctx.fillStyle='rgba(60,120,255,.85)';ctx.beginPath();ctx.arc(policeCar.x+8,policeCar.y-22,6,0,7);ctx.fill();}}
+ if(P.inPolice&&P.driving){ctx.font='18px Arial';ctx.textAlign='center';ctx.fillText(Math.floor(now/250)%2?'🚨':'🚓',P.x,P.y-34);}
+ if(EM&&EM.type==='fire'){
+   let fl=Math.sin(now/70)*8;
+   ctx.fillStyle='rgba(255,90,0,.9)';ctx.beginPath();ctx.ellipse(EM.x,EM.y+14,58,26,0,0,7);ctx.fill();
+   ctx.fillStyle='#ffb300';ctx.beginPath();ctx.ellipse(EM.x,EM.y+8,40,20+fl,0,0,7);ctx.fill();
+   ctx.font='44px Arial';ctx.textAlign='center';ctx.fillText('🔥',EM.x-24,EM.y-6+fl/4);ctx.fillText('🔥',EM.x+18,EM.y-12-fl/4);ctx.fillText('🔥',EM.x,EM.y-34+fl/3);
+   ctx.font='26px Arial';ctx.fillText('💨',EM.x-10,EM.y-70+Math.sin(now/400)*6);
+   // progress bar
+   ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(EM.x-55,EM.y-92,110,13);
+   ctx.fillStyle='#38bdf8';ctx.fillRect(EM.x-52,EM.y-89,104*clamp(EM.progress,0,1),7);
+   ctx.fillStyle='#fff';ctx.font='700 11px Arial';ctx.fillText('💦 SPRAY!',EM.x,EM.y-96);
+   // beacon
+   if(Math.floor(now/350)%2){ctx.strokeStyle='rgba(255,60,40,.95)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(EM.x,EM.y,86+Math.sin(now/200)*8,0,7);ctx.stroke();}
+ }
+ if(EM&&EM.type==='robber'&&robber.active){let rp=carPos(robber),ang=robber.horiz?(robber.dir>0?0:Math.PI):(robber.dir>0?Math.PI/2:-Math.PI/2);
+   drawCar(rp.x,rp.y,ang,'#111827',2);ctx.font='24px Arial';ctx.textAlign='center';ctx.fillText('💰',rp.x,rp.y-36);
+   ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(rp.x-45,rp.y-58,90,10);ctx.fillStyle='#ff3b30';ctx.fillRect(rp.x-42,rp.y-55,84*clamp(EM.progress,0,1),4);}
+ if(EM&&EM.type==='speeder'){let sp=carPos(EM.car);ctx.font='20px Arial';ctx.textAlign='center';ctx.fillText('💨',sp.x-26,sp.y-24);ctx.fillText('🚓!',sp.x+24,sp.y-28);
+   ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(sp.x-45,sp.y-52,90,10);ctx.fillStyle='#ffb020';ctx.fillRect(sp.x-42,sp.y-49,84*clamp(EM.progress,0,1),4);}
+ for(let n of npcs){if(n.knocked&&(Math.abs(n.x-cam.x)<VW/2+80)) {ctx.font='26px Arial';ctx.textAlign='center';ctx.fillText('😵💫',n.x,n.y-24);}}
+}
+function drawAlertArrow(){
+ if(!EM)return;let tp=emTargetPos();if(!tp)return;
+ let cx2=clamp(cam.x-VW/2,0,Math.max(0,W-VW)),cy2=clamp(cam.y-VH/2,0,Math.max(0,H-VH));
+ let sx=tp.x-cx2,sy=tp.y-cy2; if(sx>0&&sx<VW&&sy>0&&sy<VH)return;
+ let ang=Math.atan2(sy-VH/2,sx-VW/2), m=44;
+ let ax=clamp(sx,m,VW-m), ay=clamp(sy,m,VH-m);
+ ctx.save();ctx.translate(ax,ay);ctx.rotate(ang);
+ ctx.fillStyle=Math.floor(Date.now()/300)%2?'#ff2222':'#ffb020';
+ ctx.beginPath();ctx.moveTo(18,0);ctx.lineTo(-10,-11);ctx.lineTo(-10,11);ctx.closePath();ctx.fill();
+ ctx.restore();
+ ctx.fillStyle='#fff';ctx.font='800 13px Arial';ctx.textAlign='center';ctx.fillText(EM.type==='fire'?'🔥 FIRE':EM.type==='robber'?'🚨 ROBBER':'🚓 SPEEDER',ax,ay-M16());
+ function M16(){return 16;}
+}
+function checkRunOver(){
+ if(!P.driving||Math.abs(P.speed)<=3)return;
+ for(let n of npcs){if(n.knocked)continue;if(Math.hypot(P.x-n.x,P.y-n.y)<34){startJail(n);return;}}
+}
+function startJail(n){
+ n.knocked=true; n.pause=0;
+ if(P.inPolice){policeCar.x=P.x;policeCar.y=P.y;P.inPolice=false;}
+ P.driving=false;P.speed=0;myCar.x=P.x;myCar.y=P.y;
+ cancelEM(null);
+ S.jailMin=10; siren(440);setTimeout(()=>siren(440),350);
+ showDlg('🚔🚨 You hit '+n.name+'!','Oh no! You ran over <b>'+n.name+'</b> while driving. The police arrested you on the spot — <b>10 minutes in jail</b> (in-game time). '+n.name+' was taken to hospital and will be okay.','<button class="btn primary" onclick="closeDlg()">😔 Serve my time...</button>');
+ spawnHeart(n.x,n.y-20,'💥'); saveGame();
+}
+function releaseFromJail(){
+ S.jailMin=0; let hq=jobPlace('police'); if(hq){P.x=hq.ex;P.y=hq.ey+60;}
+ for(let n of npcs){if(n.knocked){n.knocked=false;let hs=jobPlace('doctor');if(hs){n.x=hs.ex;n.y=hs.ey+80;n.tx=n.x;n.ty=n.y;}}}
+ cam.x=P.x;cam.y=P.y; saveGame(); closeDlg();
+ toast('✅ Sentence served! You are out of jail. Please drive carefully — watch out for pedestrians!',6000);
+ siren(1174); updateEmergencyHUD();
+}
+
 // ============ WORK MINI-GAMES ============
 let mgTimer=null;
 function endShift(j,score){ // score 0..5
