@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>New Metropolis — City Life</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:#0b1020;color:#fff;overflow:hidden}
+#game{position:fixed;inset:0;display:block}
+.hud{position:fixed;top:10px;left:10px;z-index:20;display:flex;flex-wrap:wrap;gap:8px;max-width:72vw}
+.pill{background:rgba(10,15,30,.82);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);border-radius:999px;padding:8px 13px;font-size:14px;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.pill.money{color:#7CFC9A}.pill.gold{color:#FFD166}
+.barwrap{width:140px;height:9px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:7px}
+.bar{height:100%;background:linear-gradient(90deg,#37d67a,#b6f09c);width:80%}
+.bar.xp{background:linear-gradient(90deg,#6ab0ff,#c39bff)}
+#minimap{position:fixed;top:10px;right:10px;z-index:20;border-radius:14px;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.4);background:#243}
+#topbtns{position:fixed;top:178px;right:10px;z-index:21;display:flex;flex-direction:column;gap:8px}
+.btn{cursor:pointer;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,48,.9);color:#fff;border-radius:12px;padding:10px 14px;font-weight:800;font-size:14px}
+.btn:hover{filter:brightness(1.25)}.btn.primary{background:linear-gradient(135deg,#ff8a3d,#ff4d6d)}.btn.green{background:linear-gradient(135deg,#12b76a,#0ea5a4)}.btn.blue{background:linear-gradient(135deg,#3b82f6,#06b6d4)}.btn:disabled{opacity:.45;cursor:not-allowed}
+#prompt{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:rgba(8,12,28,.88);border:1px solid #ffd166;color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;font-size:15px;display:none;white-space:nowrap}
+#prompt b{background:#ffd166;color:#111;border-radius:6px;padding:2px 8px;margin-right:8px}
+#dialogue{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:22;width:min(560px,92vw);background:rgba(255,255,255,.96);color:#16203a;border-radius:18px;padding:14px 18px;box-shadow:0 12px 40px rgba(0,0,0,.45);display:none}
+#dialogue h4{font-size:13px;color:#e05a2b;letter-spacing:.06em;text-transform:uppercase}#dialogue p{font-size:17px;line-height:1.35;margin:5px 0 9px}
+#toast{position:fixed;left:50%;top:72px;transform:translateX(-50%);z-index:40;background:linear-gradient(135deg,#122,#0f3);background:#0f2e1d;color:#baf7cb;border:1px solid #2ecc71;padding:12px 20px;border-radius:14px;font-weight:800;font-size:16px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center;max-width:92vw}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(4,8,20,.72);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:14px}
+.panel{background:linear-gradient(180deg,#131c36,#0d1428);border:1px solid rgba(255,255,255,.2);border-radius:22px;width:min(920px,97vw);max-height:92vh;overflow:auto;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.panel h1{font-size:28px;margin-bottom:4px}.panel h2{color:#ffd166}.sub{color:#aebadd;margin-bottom:14px;line-height:1.4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:15px}
+.card .ico{font-size:34px}.card h3{margin:6px 0 4px;font-size:18px}.card p{font-size:13px;color:#b9c4e8;line-height:1.4;min-height:36px}.card .pay{color:#7CFC9A;font-weight:900;margin:7px 0}
+.card .btn{width:100%;margin-top:8px}
+.closeX{float:right;background:#26325a}
+#helpbar{position:fixed;left:10px;bottom:10px;z-index:20;background:rgba(10,15,30,.78);border-radius:12px;padding:9px 12px;font-size:12.5px;color:#cfe0ff;line-height:1.5;max-width:330px}
+#joy{position:fixed;left:18px;bottom:64px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);z-index:25;display:none}
+#stick{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85)}
+#mobbtns{position:fixed;right:16px;bottom:70px;z-index:25;display:none;flex-direction:column;gap:10px}
+#mobbtns .btn{width:62px;height:62px;border-radius:50%;font-size:20px}
+@media(pointer:coarse){#joy{display:block}#mobbtns{display:flex}#helpbar{display:none}#minimap{width:120px;height:92px}#topbtns{top:112px}}
+.mg-stage{background:#0a1226;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:16px;text-align:center;position:relative;overflow:hidden}
+.mg-track{height:34px;background:linear-gradient(90deg,#e11d48 0 30%,#f59e0b 30% 42%,#22c55e 42% 58%,#f59e0b 58% 70%,#e11d48 70% 100%);border-radius:99px;position:relative;margin:22px 6px}
+.mg-marker{position:absolute;top:-8px;width:8px;height:50px;background:#fff;border-radius:4px;box-shadow:0 0 0 2px #111}
+.mgCanvas{width:100%;height:auto;border-radius:14px;touch-action:manipulation;cursor:crosshair;background:#071228;display:block}
+.powwrap{height:26px;border-radius:99px;background:#334155;position:relative;margin:14px 4px;overflow:hidden;border:2px solid rgba(255,255,255,.35)}
+.powfill{height:100%;background:rgba(255,255,255,.85);width:0%}
+.mg-obj{font-size:64px;line-height:1;transition:transform .15s}
+.patient{background:#fff;color:#16203a;border-radius:14px;padding:12px;margin:8px 0;text-align:left}
+.patient button{margin:4px 2px 0}
+.firegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px auto;max-width:420px}
+.firecell{font-size:44px;background:rgba(255,255,255,.08);border-radius:14px;padding:14px 0;cursor:pointer;border:2px solid transparent}
+.firecell.on{border-color:#ff8a3d;background:rgba(255,110,0,.25);animation:pulse .5s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+.invchip{display:inline-block;background:rgba(255,255,255,.1);border-radius:999px;padding:6px 11px;margin:3px;font-size:13px}
+select,input[type=text]{background:#0d1730;color:#fff;border:1px solid #334;border-radius:10px;padding:9px}
+</style></head><body>
+<canvas id="game"></canvas>
+<div class="hud">
+ <div class="pill money" id="hudMoney">$500</div>
+ <div class="pill gold" id="hudDay">Day 1 · 08:00</div>
+ <div class="pill">⚡ Energy<span class="barwrap"><div class="bar" id="energyBar"></div></span></div>
+ <div class="pill" id="hudJob">No job — press J</div>
+ <div class="pill">⭐ Lv <span id="lvl">1</span><span class="barwrap"><div class="bar xp" id="xpBar"></div></span></div>
+ <div class="pill" id="hudCar">🚗 Starter Sedan</div>
+</div>
+<canvas id="minimap" width="170" height="128"></canvas>
+<div id="topbtns">
+ <button class="btn primary" onclick="openJobs()">💼 Jobs</button>
+ <button class="btn green" onclick="openShop()">🛍️ Shop</button>
+ <button class="btn blue" onclick="showHelp()">❓ Help</button>
+ <button class="btn" onclick="saveGame(true)">💾 Save</button>
+</div>
+<div id="prompt"></div>
+<div id="dialogue"><h4 id="dlgName">Neighbor</h4><p id="dlgText"></p><button class="btn primary" onclick="closeDlg()">👋 Thanks!</button></div>
+<div id="toast"></div>
+<div id="helpbar"><b>Move</b> WASD / Arrows &nbsp;·&nbsp; <b>E</b> enter / work / drive &nbsp;·&nbsp; <b>F</b> talk &nbsp;·&nbsp; <b>J</b> jobs &nbsp;·&nbsp; <b>M</b> map/shop<br>Walk to a building's glowing entrance, press E. Drive your car with WASD.</div>
+<div id="joy"><div id="stick"></div></div>
+<div id="mobbtns"><button class="btn primary" id="mobE">E</button><button class="btn green" id="mobF">💬</button></div>
+
+<div class="overlay" id="jobsOverlay"><div class="panel"><button class="btn closeX" onclick="closeOverlay('jobsOverlay')">✕ Close</button>
+<h1>💼 Choose Your Career</h1><p class="sub">Pick a job, walk to its workplace (the glowing marker / gold beacon on the map), press <b>E</b> and play the shift mini-game. Good shifts pay more. Level up to earn bigger salaries! You can switch jobs anytime.</p><div class="grid" id="jobGrid"></div></div></div>
+
+<div class="overlay" id="shopOverlay"><div class="panel"><button class="btn closeX" onclick="closeOverlay('shopOverlay')">✕ Close</button>
+<h1>🛍️ Metropolis Mall — Shop</h1><p class="sub">Spend the money you earn. Clothes change how you look, cars change how you drive, food restores energy. <b id="shopMoney"></b></p><div class="grid" id="shopGrid"></div><h2 style="margin-top:18px">🎒 Your Inventory</h2><div id="invList"></div></div></div>
+
+<div class="overlay" id="workOverlay"><div class="panel" style="width:min(640px,97vw)"><button class="btn closeX" onclick="closeOverlay('workOverlay')">✕ Quit shift</button>
+<h1 id="workTitle">Shift</h1><p class="sub" id="workSub"></p><div id="workBody"></div></div></div>
+
+<div class="overlay" id="helpOverlay"><div class="panel" style="width:min(620px,97vw)"><button class="btn closeX" onclick="closeOverlay('helpOverlay')">✕ Close</button>
+<h1>🏙️ Welcome to New Metropolis!</h1><p class="sub" style="color:#dbe6ff">
+🌆 A giant living city: skyscrapers, stadiums, a hospital, a fire station, roads full of traffic.<br><br>
+🚶 <b>WASD / Arrow keys</b> (or joystick) to walk. <b>E</b> to interact &amp; drive. <b>F</b> to chat with people. <b>J</b> jobs, <b>M</b> shop.<br><br>
+💼 <b>Jobs:</b> Firefighter 🔥 · Doctor 🩺 · Soccer ⚽ · Basketball 🏀 · Baseball ⚾ · Police 🚓 · Chef 👨‍🍳 · Teacher 🍎 · Builder 🏗️ · Delivery 📦<br><br>
+🚗 Your starter car is parked by your house — press E next to it to drive around the huge city!<br><br>
+💰 Earn money at work, buy outfits, faster cars, food and fun stuff at the Mall. Sleep at home (glowing house) to start a new day with full energy.<br><br>
+☀️🌙 Watch the sky change from morning to night as you play.</p>
+<button class="btn primary" onclick="closeOverlay('helpOverlay')">▶ Start exploring</button></div></div>
+
+<div class="overlay" id="startOverlay" style="display:flex"><div class="panel" style="text-align:center;width:min(560px,97vw)">
+<div style="font-size:64px">🏙️🚗⚽</div><h1>New Metropolis</h1><p class="sub">A realistic city-life game. Live in a giant city, meet people, drive cars,<br>work as a firefighter, doctor or pro athlete — and earn money!</p>
+<label>Your name: <input type="text" id="nameInput" value="Alex" maxlength="16"></label><br><br>
+<button class="btn primary" style="font-size:18px;padding:13px 28px" onclick="startGame()">▶ Start Life</button>
+<button class="btn blue" onclick="startGame(true)">↩ Continue saved life</button>
+<p class="sub" style="margin-top:12px;font-size:12px">WASD move · E interact/drive · F talk · J jobs · M shop</p></div></div>
+<script>
+// ============ WORLD ============
+const W=4800,H=3600,ROAD=110;
+const roadsX=[600,1200,1800,2400,3000,3600,4200];
+const roadsY=[550,1150,1750,2350,2950];
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+let VW=innerWidth,VH=innerHeight;function rs(){VW=innerWidth;VH=innerHeight;cv.width=VW;cv.height=VH}addEventListener('resize',rs);rs();
+const R=(a,b)=>a+Math.random()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+const BUILDINGS=[];
+function addB(x,y,w,h,type,name,color,tall){BUILDINGS.push({x,y,w,h,type,name,color,tall:tall||0,cx:x+w/2,cy:y+h/2,ex:x+w/2,ey:y+h+16,seed:Math.random()*999});}
+// Named places in blocks between roads
+addB(220,180,340,220,'home','🏠 Your House','#e07a4a',18);
+addB(760,180,300,200,'shop','🛍️ Metropolis Mall','#7c5cff',26);
+addB(1360,180,320,200,'hospital','🏥 City Hospital','#f2f5f9',42);
+addB(1960,180,300,200,'fire','🚒 Fire Station','#e23b3b',20);
+addB(2560,180,320,210,'stadiumSoccer','⚽ Grand Soccer Stadium','#2fbf71',16);
+addB(3160,180,320,210,'stadiumBasket','🏀 Hoops Arena','#ff8a3d',24);
+addB(3760,180,320,210,'baseball','⚾ Baseball Park','#3aa7ff',14);
+addB(4360,180,300,200,'school','🍎 Central School','#ffd166',22);
+// second row
+addB(220,760,300,210,'cafe','☕ Sunny Café','#c97b4a',12);
+addB(760,760,300,200,'bank','🏦 Metro Bank','#9fb4c8',30);
+addB(1360,760,300,210,'police','🚓 Police HQ','#3b6fe0',28);
+addB(1960,760,300,210,'builder','🏗️ Construction Co.','#f2b705',18);
+addB(2560,760,330,210,'chef','👨‍🍳 Bistro Luna','#e56399',14);
+addB(3160,760,300,210,'delivery','📦 FastPost Depot','#8a63d2',18);
+addB(3760,760,320,210,'dealer','🚗 Auto Palace (cars)','#38bdf8',20);
+addB(4360,760,300,200,'gym','🏋️ Iron Gym','#64748b',16);
+// downtown gigantic skyscrapers row 3 + scattered offices/houses everywhere
+const towerNames=['Aurora Tower','Helix Spire','Monolith One','Vertex Plaza','Skyline Crown','Obsidian Tower','Nova Heights','Pinnacle'];
+roadsY.concat([3300]).forEach((ry,ri)=>{});
+for(let i=0;i<8;i++) addB(180+i*560,1360,300,240,'office',pick(towerNames),'#5b7aa8',RI(70,150));
+for(let i=0;i<8;i++) addB(180+i*560,1960,300,220,'office',pick(towerNames),'#6b8bb5',RI(40,110));
+for(let i=0;i<8;i++) addB(180+i*560,2560,300,220,'house',pick(['Maple House','Palm Villa','Willow Home','Cedar Cottage','Sunset Apt']),'#d9a05b',10);
+for(let i=0;i<8;i++) addB(180+i*560,3160,300,210,'office',pick(['Harbor Offices','Data Hub','Arcadia HQ','Lotus Tower']),'#55779f',RI(30,90));
+// trees & lamps generated
+const trees=[],lamps=[];
+for(let i=0;i<260;i++){let x=R(30,W-30),y=R(30,H-30);if(roadsX.some(r=>Math.abs(x-r)<ROAD/2+24)||roadsY.some(r=>Math.abs(y-r)<ROAD/2+24))continue;if(BUILDINGS.some(b=>x>b.x-20&&x<b.x+b.w+20&&y>b.y-20&&y<b.y+b.h+20))continue;trees.push({x,y,s:R(.8,1.35)});}
+roadsX.forEach(x=>{for(let y=80;y<H;y+=210){lamps.push({x:x-ROAD/2-10,y});lamps.push({x:x+ROAD/2+10,y:y+100});}});
+roadsY.forEach(y=>{for(let x=80;x<W;x+=210){lamps.push({x:x,y:y-ROAD/2-10});}});
+
+const JOBS=[
+{id:'firefighter',icon:'🚒',name:'Firefighter',pay:190,place:'fire',desc:'Rush to fires and spray them out before they spread!',game:'fires'},
+{id:'doctor',icon:'🩺',name:'Doctor',pay:360,place:'hospital',desc:'Diagnose patients and pick the right treatment.',game:'doctor'},
+{id:'soccer',icon:'⚽',name:'Soccer Player',pay:310,place:'stadiumSoccer',desc:'ProKick-style penalties: aim, power, beat the keeper!',game:'soccer'},
+{id:'basketball',icon:'🏀',name:'Basketball Player',pay:330,place:'stadiumBasket',desc:'Dunkin-Hoops shooting: stop the arc meter in the green!',game:'basketball'},
+{id:'baseball',icon:'⚾',name:'Baseball Player',pay:290,place:'stadiumBaseball',desc:'Time your swing as the pitch hits the plate. Homerun!',game:'baseball'},
+{id:'police',icon:'🚓',name:'Police Officer',pay:210,place:'police',desc:'Stop speeders: hit the brake button in the zone.',game:'timing',obj:'🚓',verb:'PULL OVER!'},
+{id:'chef',icon:'👨‍🍳',name:'Chef',pay:160,place:'chef',desc:'Serve dishes perfectly timed, chef!',game:'timing',obj:'🍝',verb:'SERVE!'},
+{id:'teacher',icon:'🍎',name:'Teacher',pay:180,place:'school',desc:'Teach the class — nail the lesson timing.',game:'timing',obj:'🍎',verb:'TEACH!'},
+{id:'builder',icon:'🏗️',name:'Construction Worker',pay:170,place:'builder',desc:'Pour concrete right on the line.',game:'timing',obj:'🏗️',verb:'POUR!'},
+{id:'delivery',icon:'📦',name:'Delivery Driver',pay:150,place:'delivery',desc:'Deliver parcels right on time.',game:'timing',obj:'📦',verb:'DELIVER!'},
+];
+JOBS.forEach(j=>{if(j.place==='stadiumBaseball')j.place='baseball';});
+const jobPlace=id=>BUILDINGS.find(b=>b.type===JOBS.find(j=>j.id===id).place);
+
+const SHOP=[
+{id:'hoodie',icon:'🧥',name:'Comfy Hoodie',price:120,desc:'Casual outfit. You look cozy!',apply:p=>p.shirt='#ff8a3d'},
+{id:'suit',icon:'🤵',name:'Sharp Suit',price:450,desc:'Look like a pro. For doctors & stars.',apply:p=>p.shirt='#1e293b'},
+{id:'jersey',icon:'👕',name:'Team Jersey',price:180,desc:'Rep your teams in red.',apply:p=>p.shirt='#e11d48'},
+{id:'dress',icon:'👗',name:'Summer Dress',price:260,desc:'Bright yellow sunshine look.',apply:p=>p.shirt='#facc15'},
+{id:'uniform',icon:'🦺',name:'Hero Uniform',price:300,desc:'Firefighter-style orange gear.',apply:p=>p.shirt='#f97316'},
+{id:'food',icon:'🍔',name:'Burger Meal',price:25,desc:'+35 energy. Yum!',apply:p=>{p.energy=clamp(p.energy+35,0,100)}},
+{id:'coffee',icon:'☕',name:'Coffee',price:15,desc:'+18 energy. Buzz!',apply:p=>{p.energy=clamp(p.energy+18,0,100)}},
+{id:'phone',icon:'📱',name:'Smartphone Pro',price:600,desc:'Flex it. Pure flex.',apply:p=>{}},
+{id:'gym',icon:'🏋️',name:'Gym Membership',price:350,desc:'+25 energy now, feel stronger!',apply:p=>{p.energy=clamp(p.energy+25,0,100)}},
+{id:'car2',icon:'🚙',name:'City SUV',price:2500,desc:'Bigger, tougher ride. Top speed up!',apply:p=>p.carTier=2},
+{id:'car3',icon:'🏎️',name:'Supercar GT',price:8000,desc:'Blisteringly fast. Vroooom!',apply:p=>p.carTier=3},
+{id:'bike',icon:'🚲',name:'Bike',price:200,desc:'+walk speed boost forever.',apply:p=>p.speedBoost=true},
+];
+
+// ============ STATE ============
+let S=null;
+function defaultState(name){return{name:name||'Alex',money:500,energy:85,day:1,clock:8*60,level:1,xp:0,job:null,inv:[],carTier:1,shirt:'#3b82f6',pants:'#334155',speedBoost:false,xpTotal:0};}
+function saveGame(notify){try{localStorage.setItem('newMetropolis',JSON.stringify({s:S,p:{x:P.x,y:P.y}}));if(notify)toast('💾 Saved! Your city life is safe.');}catch(e){}}
+function loadGame(){try{let d=JSON.parse(localStorage.getItem('newMetropolis'));if(d&&d.s){S=Object.assign(defaultState(),d.s);if(d.p){P.x=d.p.x;P.y=d.p.y;}return true;}}catch(e){}return false;}
+
+const P={x:430,y:470,r:16,angle:Math.PI/2,walk:0,driving:false,speed:0,carAngle:0};
+// traffic cars
+const cars=[];const carColors=['#e11d48','#2563eb','#f59e0b','#10b981','#e5e7eb','#111827','#8b5cf6','#ec4899'];
+for(let i=0;i<34;i++){let horiz=Math.random()<.6;let r=pick(horiz?roadsY:roadsX);let dir=Math.random()<.5?1:-1;cars.push({horiz,r,y:r,x:R(0,W),dir,off:dir>0?26:-26,speed:R(2.2,4.2),color:pick(carColors),kind:RI(0,2)});}
+// parked player car near home
+const myCar={x:430,y:545,tier:1};
+// NPC citizens
+const names=['Maya','Jordan','Sofia','Liam','Aisha','Kenji','Priya','Carlos','Emma','Noah','Zara','Lucas','Mia','Felix','Nora','Omar'];
+const chats=['Beautiful day in the city! ☀️','I just got promoted at work!','The soccer stadium looks AMAZING at night.','Watch out for the traffic on 5th Avenue!','I bought a new bike at the Mall.','Best coffee in town is at Sunny Café.','Did you see the new supercar at Auto Palace?','I love living in New Metropolis! 🏙️','My kid wants to be a doctor when she grows up.','The towers downtown are SO tall!'];
+const npcs=[];
+for(let i=0;i<46;i++){let onRoad=Math.random()<.7;let x,y;if(onRoad){let r=pick(roadsX);x=r+pick([-68,68])+R(-8,8);y=R(60,H-60);}else{x=R(80,W-80);y=R(80,H-80);}npcs.push({x,y,tx:x,ty:y,shirt:pick(['#ef4444','#22c55e','#3b82f6','#f59e0b','#ec4899','#8b5cf6','#eab308']),pants:'#2b3446',skin:pick(['#f2c9a0','#c68642','#8d5524','#ffdbac','#e0ac69']),hair:pick(['#111','#5b3413','#c9a227','#333','#7a3b12']),name:pick(names),say:pick(chats),walk:R(0,6),speed:R(1,1.9),pause:0});}
+
+let keys={},cam={x:P.x,y:P.y},started=false,joyVec={x:0,y:0},heartFx=[];
+const $=id=>document.getElementById(id);
+function toast(msg,ms){let t=$('toast');t.innerHTML=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms||3200);}
+function closeOverlay(id){$(id).style.display='none';}
+function showHelp(){$('helpOverlay').style.display='flex';}
+// ============ DRAWING HELPERS ============
+function shade(hex,f){let n=parseInt(hex.slice(1),16),r=clamp(((n>>16)&255)*f,0,255),g=clamp(((n>>8)&255)*f,0,255),b=clamp((n&255)*f,0,255);return `rgb(${r|0},${g|0},${b|0})`;}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function drawPerson(x,y,o){ // realistic-proportioned top-down person: shadow, legs, torso, head w/ hair, swinging arms
+ let mv=o.walk||0, legSwing=Math.sin(mv)*6, bob=Math.abs(Math.sin(mv))*1.5;
+ ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x,y+16,14,6,0,0,7);ctx.fill();
+ // legs
+ ctx.strokeStyle=o.pants||'#2b3446';ctx.lineWidth=6;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(x-4,y+2+bob);ctx.lineTo(x-5+legSwing*0.4,y+15);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x+4,y+2+bob);ctx.lineTo(x+5-legSwing*0.4,y+15);ctx.stroke();
+ // shoes
+ ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x-5+legSwing*0.4,y+16,3.4,0,7);ctx.fill();ctx.beginPath();ctx.arc(x+5-legSwing*0.4,y+16,3.4,0,7);ctx.fill();
+ // arms
+ ctx.strokeStyle=shade(o.shirt,.85);ctx.lineWidth=5;
+ ctx.beginPath();ctx.moveTo(x-9,y-7+bob);ctx.lineTo(x-12,y+6-legSwing*0.5+bob);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x+9,y-7+bob);ctx.lineTo(x+12,y+6+legSwing*0.5+bob);ctx.stroke();
+ // torso (jacket)
+ ctx.fillStyle=o.shirt;rr(x-10,y-12+bob,20,20,7);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.22)';rr(x-10,y-12+bob,20,6,3);ctx.fill();
+ ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(x-1,y-8+bob,2,14); // jacket seam
+ // head + hair
+ ctx.fillStyle=o.skin||'#f2c9a0';ctx.beginPath();ctx.arc(x,y-18+bob,8.5,0,7);ctx.fill();
+ ctx.fillStyle=o.hair||'#222';ctx.beginPath();ctx.arc(x,y-20.5+bob,8.2,Math.PI*0.95,Math.PI*2.05);ctx.fill(); // hair cap (back of head, top-down realistic)
+ ctx.fillRect(x-8.2,y-21+bob,16.4,4);
+ if(o.label){ctx.font='700 11px Inter,Arial';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.55)';let w=ctx.measureText(o.label).width+12;rr(x-w/2,y-46+bob,w,16,8);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(o.label,x,y-34+bob);}
+}
+function drawCar(x,y,ang,color,type,scale){scale=scale||1;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale(scale,scale);
+ let L=type===2?62:52,Wd=type===2?28:24;
+ ctx.fillStyle='rgba(0,0,0,.3)';rr(-L/2+3,-Wd/2+5,L,Wd,8);ctx.fill(); // shadow
+ ctx.fillStyle=color;rr(-L/2,-Wd/2,L,Wd,8);ctx.fill(); // body
+ ctx.fillStyle=shade(color,.75);rr(-L/2,-Wd/2,L,5,4);ctx.fill();
+ const win=type===3?'#9be7ff':'#bfe9ff';
+ ctx.fillStyle=win;rr(-L*0.18,-Wd/2+3,L*0.36,Wd-6,5);ctx.fill(); // cabin glass
+ ctx.fillStyle='rgba(20,40,70,.85)';rr(-L*0.14,-Wd/2+5,L*0.12,Wd-10,3);ctx.fill();rr(L*0.04,-Wd/2+5,L*0.1,Wd-10,3);ctx.fill();
+ ctx.fillStyle=shade(color,1.18);rr(L*0.28,-Wd/2+3,L*0.18,Wd-6,4);ctx.fill(); // hood highlight
+ // wheels
+ ctx.fillStyle='#0a0a0a';[[-L*0.32,-Wd/2-2],[L*0.3,-Wd/2-2],[-L*0.32,Wd/2-3],[L*0.3,Wd/2-3]].forEach(p=>{rr(p[0],p[1],11,6,2);ctx.fill();});
+ // lights
+ ctx.fillStyle='#fff7ae';ctx.fillRect(L/2-3,-Wd/2+3,3,6);ctx.fillRect(L/2-3,Wd/2-9,3,6);
+ ctx.fillStyle='#ff3b30';ctx.fillRect(-L/2,-Wd/2+3,3,6);ctx.fillRect(-L/2,Wd/2-9,3,6);
+ if(type===3){ctx.fillStyle='#111';ctx.fillRect(-L/2-4,-Wd/2+2,5,Wd-4);} // supercar spoiler
+ ctx.restore();}
+function drawBuilding(b){
+ let t=b.tall, ox=t*0.55, oy=-t*0.75; // faux-3D extrusion -> gigantic feel
+ ctx.fillStyle='rgba(0,0,0,.30)';rr(b.x+10,b.y+12,b.w,b.h,10);ctx.fill(); // ground shadow
+ // east + south faces
+ ctx.fillStyle=shade(b.color,.62);ctx.beginPath();ctx.moveTo(b.x+b.w,b.y);ctx.lineTo(b.x+b.w+ox,b.y+oy);ctx.lineTo(b.x+b.w+ox,b.y+b.h+oy);ctx.lineTo(b.x+b.w,b.y+b.h);ctx.closePath();ctx.fill();
+ ctx.fillStyle=shade(b.color,.8);ctx.beginPath();ctx.moveTo(b.x,b.y+b.h);ctx.lineTo(b.x+b.w,b.y+b.h);ctx.lineTo(b.x+b.w+ox,b.y+b.h+oy);ctx.lineTo(b.x+ox,b.y+b.h+oy);ctx.closePath();ctx.fill();
+ // windows on faces
+ let night=S&&S.clock>17*60||S&&S.clock<6*60;
+ ctx.fillStyle=night?'#ffe9a3':'#bfe3ff';
+ let cols=Math.max(2,Math.floor(b.w/34)),rows=Math.max(2,Math.floor(b.h/30));
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){if(((i*7+j*13+b.seed|0)%5)===0&&!night)continue;ctx.globalAlpha=.75;ctx.fillRect(b.x+12+i*(b.w-24)/cols,b.y+b.h-24-j*22,12,9);}
+ ctx.globalAlpha=1;
+ // roof (shifted up)
+ let rx=b.x+ox,ry=b.y+oy;
+ ctx.fillStyle=shade(b.color,1.12);rr(rx,ry,b.w,b.h,10);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;rr(rx,ry,b.w,b.h,10);ctx.stroke();
+ // roof details
+ ctx.fillStyle='rgba(0,0,0,.16)';rr(rx+14,ry+12,54,30,6);ctx.fill();rr(rx+b.w-70,ry+b.h-44,52,28,6);ctx.fill();
+ if(b.tall>60){ctx.fillStyle='#ff4757';let bl=Math.sin(Date.now()/500+b.seed)>0?1:.15;ctx.globalAlpha=bl;ctx.beginPath();ctx.arc(rx+b.w/2,ry-6,5,0,7);ctx.fill();ctx.globalAlpha=1;}
+ // stadium fields on roofs
+ if(b.type==='stadiumSoccer'){ctx.fillStyle='#1fa84f';rr(rx+18,ry+22,b.w-36,b.h-44,8);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(rx+30,ry+34,b.w-60,b.h-68);ctx.beginPath();ctx.moveTo(rx+b.w/2,ry+34);ctx.lineTo(rx+b.w/2,ry+b.h-34);ctx.stroke();ctx.beginPath();ctx.arc(rx+b.w/2,ry+b.h/2,26,0,7);ctx.stroke();}
+ if(b.type==='baseball'){ctx.fillStyle='#c99a5b';ctx.beginPath();ctx.arc(rx+b.w/2,ry+b.h-20,90,Math.PI,0);ctx.fill();ctx.fillStyle='#2c9e4f';ctx.beginPath();ctx.arc(rx+b.w/2,ry+b.h-20,70,Math.PI,0);ctx.fill();}
+ if(b.type==='home'){ctx.fillStyle='#8a4b2a';rr(rx+10,ry+8,b.w-20,26,5);ctx.fill();ctx.fillStyle='#ffd166';ctx.font='700 12px Arial';ctx.textAlign='center';ctx.fillText('YOUR HOME SWEET HOME',rx+b.w/2,ry+26);}
+ // entrance + label on south face
+ ctx.fillStyle='#17233f';rr(b.ex-17,b.y+b.h+4,34,20,5);ctx.fill();ctx.fillStyle='#ffd166';ctx.font='700 13px Inter,Arial';ctx.textAlign='center';
+ ctx.fillStyle='rgba(6,10,24,.72)';let tw=ctx.measureText(b.name).width+18;rr(b.cx-tw/2,b.y+b.h+28,tw,21,10);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(b.name,b.cx,b.y+b.h+43);
+ // job beacon at your current job's workplace
+ if(S&&S.job&&jobPlace(S.job)&&jobPlace(S.job)===b){let bob=Math.sin(Date.now()/300)*7;ctx.font='30px Arial';ctx.textAlign='center';ctx.fillText('💼',b.cx,ry-18+bob);ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.cx,b.cy,Math.max(b.w,b.h)/2+16+Math.sin(Date.now()/250)*5,0,7);ctx.stroke();}
+}
+function drawTree(x,y,s){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x+5*s,y+14*s,16*s,7*s,0,0,7);ctx.fill();ctx.fillStyle='#6b4423';ctx.fillRect(x-3*s,y,s*6,s*14);ctx.fillStyle='#1e7d3a';ctx.beginPath();ctx.arc(x,y-8*s,17*s,0,7);ctx.fill();ctx.fillStyle='#2fa84f';ctx.beginPath();ctx.arc(x-6*s,y-14*s,11*s,0,7);ctx.fill();ctx.beginPath();ctx.arc(x+8*s,y-12*s,9*s,0,7);ctx.fill();}
+// ============ MAIN LOOP ============
+function inRoad(x,y){return roadsX.some(r=>Math.abs(x-r)<ROAD/2)||roadsY.some(r=>Math.abs(y-r)<ROAD/2);}
+function collide(nx,ny){ // buildings block (except you can be near entrance)
+ for(let b of BUILDINGS){let t=b.tall;if(nx>b.x-8&&nx<b.x+b.w+8&&ny>b.y-30-Math.min(t,50)&&ny<b.y+b.h+6)return true;}return false;}
+function nearestBuilding(){let best=null,bd=1e9;for(let b of BUILDINGS){let d=Math.hypot(P.x-b.ex,P.y-b.ey);if(d<110&&d<bd){bd=d;best=b;}}return best;}
+function nearestNPC(){let best=null,bd=1e9;for(let n of npcs){let d=dist(P,n);if(d<80&&d<bd){bd=d;best=n;}}return best;}
+
+function update(dt){
+ if(!started||!S)return;
+ // clock: 1 game hour per ~25 sec real
+ S.clock+=dt*2.4; if(S.clock>=24*60){S.clock-=24*60;S.day++;S.energy=100;toast('🌅 Day '+S.day+'! Fully rested after sleep.');}
+ let mv={x:0,y:0};
+ if(keys['arrowleft']||keys['a'])mv.x-=1; if(keys['arrowright']||keys['d'])mv.x+=1;
+ if(keys['arrowup']||keys['w'])mv.y-=1; if(keys['arrowdown']||keys['s'])mv.y+=1;
+ mv.x+=joyVec.x;mv.y+=joyVec.y;
+ let ml=Math.hypot(mv.x,mv.y); if(ml>1){mv.x/=ml;mv.y/=ml;}
+ if(P.driving){
+   let top=[0,7,10,14][S.carTier]||7;
+   if(mv.y<0||keys['arrowup']||keys['w'])P.speed=clamp(P.speed+0.35,0,top);
+   else if(mv.y>0)P.speed=clamp(P.speed-0.45,-3,top);
+   else P.speed*=0.92;
+   if(Math.abs(mv.x)>0.15&&Math.abs(P.speed)>0.3)P.carAngle+=mv.x*0.045*Math.sign(P.speed)*(S.carTier===3?1.25:1);
+   let nx=P.x+Math.cos(P.carAngle)*P.speed, ny=P.y+Math.sin(P.carAngle)*P.speed;
+   if(!collide(nx,ny)){P.x=clamp(nx,30,W-30);P.y=clamp(ny,30,H-30);}
+   myCar.x=P.x;myCar.y=P.y;
+   if(Math.abs(P.speed)>4&&Math.random()<.3)spawnHeart(P.x,P.y-20,'💨');
+ }else{
+   let sp=(S.speedBoost?4.6:3.4);
+   if(ml>0.1){P.angle=Math.atan2(mv.y,mv.x);P.walk+=dt*11*ml;
+     let nx=P.x+mv.x*sp,ny=P.y+mv.y*sp;
+     if(!collide(nx,ny)){P.x=clamp(nx,25,W-25);P.y=clamp(ny,25,H-25);}
+     S.energy=clamp(S.energy-dt*0.55,0,100);
+   }
+ }
+ cam.x+=(P.x-cam.x)*0.12;cam.y+=(P.y-cam.y)*0.12;
+ // traffic
+ for(let c of cars){if(c.horiz){c.x+=c.dir*c.speed;if(c.x>W+80)c.x=-80;if(c.x<-80)c.x=W+80;}else{c.x=c.x;c.y=(c.y||R(0,H));c.y+=c.dir*c.speed;if(c.y>H+80)c.y=-80;if(c.y<-80)c.y=H+80;}}
+ // vertical cars stored with x as their road x? normalize: ensure c.r is road coord
+ for(let c of cars){if(!c.horiz){c.rx=c.r;}}
+ // NPC wander
+ for(let n of npcs){if(n.pause>0){n.pause-=dt;continue;}
+   let d=Math.hypot(n.tx-n.x,n.ty-n.y);
+   if(d<10||Math.random()<.002){let onRoad=Math.random()<.7;if(onRoad){let r=pick(roadsX);n.tx=r+pick([-68,68])+R(-8,8);n.ty=R(60,H-60);}else{n.tx=R(80,W-80);n.ty=R(80,H-80);}if(Math.random()<.3)n.pause=R(2,7);}
+   else{n.x+=(n.tx-n.x)/d*n.speed;n.y+=(n.ty-n.y)/d*n.speed;n.walk+=dt*9;}
+ }
+ // hearts fx
+ heartFx=heartFx.filter(h=>{h.y-=dt*22;h.life-=dt;return h.life>0;});
+ // prompt
+ let pr=$('prompt'),html='';
+ let nb=nearestBuilding(), nn=nearestNPC();
+ if(P.driving)html='<b>E</b> Park / get out';
+ else if(nb){let j=JOBS.find(j=>j.place===nb.type);
+   if(nb.type==='shop')html='<b>E</b> Enter Metropolis Mall';
+   else if(nb.type==='home')html='<b>E</b> Rest at home (new day, full energy)';
+   else if(nb.type==='dealer')html='<b>E</b> Auto Palace — buy cars at the Mall shop';
+   else if(j&&j.id===S.job)html='<b>E</b> Start '+j.name+' shift '+j.icon;
+   else if(j)html='<b>E</b> '+nb.name+' — '+j.name+'s work here (get job with J)';
+   else html='<b>E</b> '+nb.name;
+ } else if(Math.hypot(P.x-myCar.x,P.y-myCar.y)<85)html='<b>E</b> Drive your car 🚗';
+ else if(nn)html='<b>F</b> Chat with '+nn.name;
+ if(html){pr.innerHTML=html;pr.style.display='block';}else pr.style.display='none';
+ updateHUD();
+}
+function spawnHeart(x,y,e){heartFx.push({x,y,e,life:1.1});}
+function updateHUD(){
+ if(!S)return;
+ $('hudMoney').textContent='$'+Math.floor(S.money).toLocaleString();
+ let hh=Math.floor(S.clock/60),mm=Math.floor(S.clock%60);
+ $('hudDay').textContent='Day '+S.day+' · '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+(hh>=19||hh<6?' 🌙':' ☀️');
+ $('energyBar').style.width=S.energy+'%';$('energyBar').style.background=S.energy<25?'#ff5a5a':'';
+ $('lvl').textContent=S.level;$('xpBar').style.width=(S.xp%100)+'%';
+ let j=JOBS.find(x=>x.id===S.job);
+ $('hudJob').textContent=j?j.icon+' '+j.name+' · $'+Math.round(j.pay*(1+(S.level-1)*0.15))+'/shift':'No job — press J 💼';
+ $('hudCar').textContent='🚗 '+['','Starter Sedan','City SUV','Supercar GT'][S.carTier];
+}
+function render(){
+ if(!started){ctx.fillStyle='#7ec8f7';ctx.fillRect(0,0,VW,VH);return;}
+ let cx=clamp(cam.x-VW/2,0,Math.max(0,W-VW)),cy=clamp(cam.y-VH/2,0,Math.max(0,H-VH));
+ if(W<VW)cx=(W-VW)/2; if(H<VH)cy=(H-VH)/2;
+ ctx.save();ctx.translate(-cx,-cy);
+ // ground blocks
+ ctx.fillStyle='#8fc36a';ctx.fillRect(0,0,W,H);
+ for(let gx=0;gx<W;gx+=552)for(let gy=0;gy<H;gy+=552){ctx.fillStyle=((gx/552+gy/552)%2)?'#93c96f':'#87ba62';ctx.fillRect(gx,gy,552,552);}
+ // city blocks concrete
+ for(let bx=0;bx<8;bx++)for(let by=0;by<6;by++){ctx.fillStyle='rgba(210,215,220,.35)';ctx.fillRect(85+bx*590,85+by*600,470,470);}
+ // roads
+ ctx.fillStyle='#343943';
+ roadsY.forEach(y=>ctx.fillRect(0,y-ROAD/2,W,ROAD));
+ roadsX.forEach(x=>ctx.fillRect(x-ROAD/2,0,ROAD,H));
+ // sidewalks
+ ctx.strokeStyle='#cfd6dd';ctx.lineWidth=7;
+ roadsY.forEach(y=>{ctx.beginPath();ctx.moveTo(0,y-ROAD/2);ctx.lineTo(W,y-ROAD/2);ctx.moveTo(0,y+ROAD/2);ctx.lineTo(W,y+ROAD/2);ctx.stroke();});
+ roadsX.forEach(x=>{ctx.beginPath();ctx.moveTo(x-ROAD/2,0);ctx.lineTo(x-ROAD/2,H);ctx.moveTo(x+ROAD/2,0);ctx.lineTo(x+ROAD/2,H);ctx.stroke();});
+ // lane dashes
+ ctx.strokeStyle='#f5d76e';ctx.lineWidth=4;ctx.setLineDash([26,22]);
+ roadsY.forEach(y=>{ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();});
+ roadsX.forEach(x=>{ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();});
+ ctx.setLineDash([]);
+ // crosswalks
+ ctx.fillStyle='rgba(255,255,255,.85)';
+ roadsX.forEach(x=>roadsY.forEach(y=>{for(let i=-2;i<=2;i++){ctx.fillRect(x-ROAD/2+8,y+i*20-5,18,10);ctx.fillRect(x+ROAD/2-26,y+i*20-5,18,10);ctx.fillRect(x+i*20-5,y-ROAD/2+8,10,18);ctx.fillRect(x+i*20-5,y+ROAD/2-26,10,18);}}));
+ // world border park ring
+ ctx.strokeStyle='#2e7d32';ctx.lineWidth=26;ctx.strokeRect(13,13,W-26,H-26);
+ // lamps glow at night
+ let night=S.clock>17*60||S.clock<6*60;
+ if(night){ctx.fillStyle='rgba(255,220,120,.5)';for(let l of lamps){if(Math.abs(l.x-cam.x)>VW)continue;ctx.beginPath();ctx.arc(l.x,l.y,26,0,7);ctx.fill();}}
+ // buildings in view
+ let sorted=[...BUILDINGS].sort((a,b)=>a.y-b.y);
+ for(let b of sorted){if(b.x+b.w<cx-250||b.x>cx+VW+250||b.y+b.h<cy-250||b.y>cy+VH+200)continue;drawBuilding(b);}
+ // trees
+ for(let t of trees){if(Math.abs(t.x-cam.x)>VW/2+80||Math.abs(t.y-cam.y)>VH/2+80)continue;drawTree(t.x,t.y,t.s);}
+ // traffic cars
+ for(let c of cars){let x,y,ang;if(c.horiz){x=c.x;y=c.r+c.off;ang=c.dir>0?0:Math.PI;}else{x=c.r+c.off;y=c.y;ang=c.dir>0?Math.PI/2:-Math.PI/2;}if(Math.abs(x-cam.x)>VW/2+100||Math.abs(y-cam.y)>VH/2+100)continue;drawCar(x,y,ang,c.color,c.kind);}
+ // my parked/driven car
+ if(!P.driving){let glow=Math.sin(Date.now()/250)>0;if(glow){ctx.strokeStyle='rgba(255,209,102,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(myCar.x,myCar.y,48+Math.sin(Date.now()/200)*6,0,7);ctx.stroke();}drawCar(myCar.x,myCar.y,-Math.PI/2,['','#38bdf8','#f97316','#e11d48'][S.carTier],S.carTier===1?0:S.carTier);}
+ else{drawCar(P.x,P.y,P.carAngle,['','#38bdf8','#f97316','#e11d48'][S.carTier],S.carTier===1?0:S.carTier);}
+ // NPCs
+ for(let n of npcs){if(Math.abs(n.x-cam.x)>VW/2+80||Math.abs(n.y-cam.y)>VH/2+80)continue;drawPerson(n.x,n.y,n);}
+ // player
+ if(!P.driving)drawPerson(P.x,P.y,{shirt:S.shirt,pants:S.pants,skin:'#f2c9a0',hair:'#3a2312',walk:P.walk,label:'⭐ '+S.name});
+ // fx
+ for(let h of heartFx){ctx.font='20px Arial';ctx.textAlign='center';ctx.globalAlpha=clamp(h.life,0,1);ctx.fillText(h.e,h.x,h.y);ctx.globalAlpha=1;}
+ // night/day tint
+ let hr=S.clock/60;let tint=0;
+ if(hr>=18&&hr<20)tint=(hr-18)/2*0.28; else if(hr>=20||hr<5)tint=0.38; else if(hr>=5&&hr<7)tint=(7-hr)/2*0.3;
+ if(hr>=6&&hr<8)tint=Math.max(0,tint-(hr-6)*0.1);
+ if(tint>0){ctx.fillStyle=`rgba(10,18,60,${tint})`;ctx.fillRect(cx,cy,VW,VH);}
+ ctx.restore();
+ drawMinimap();
+}
+function drawMinimap(){
+ let m=$('minimap'),g=m.getContext('2d');g.fillStyle='#274b2f';g.fillRect(0,0,170,128);
+ let sx=170/W,sy=128/H;
+ g.fillStyle='#3a4152';roadsY.forEach(y=>g.fillRect(0,y*sy,170,4));roadsX.forEach(x=>g.fillRect(x*sx,0,3,128));
+ BUILDINGS.forEach(b=>{g.fillStyle=b.type==='home'?'#ff8a3d':(S.job&&jobPlace(S.job)===b)?'#ffd166':'rgba(255,255,255,.65)';g.fillRect(b.x*sx,b.y*sy,Math.max(3,b.w*sx),Math.max(3,b.h*sy));});
+ g.fillStyle='#38bdf8';g.beginPath();g.arc(myCar.x*sx,myCar.y*sy,3,0,7);g.fill();
+ g.fillStyle='#fff';g.strokeStyle='#e11d48';g.lineWidth=2;g.beginPath();g.arc(P.x*sx,P.y*sy,4.5,0,7);g.fill();g.stroke();
+ g.fillStyle='#fff';g.font='700 9px Arial';g.fillText('YOU',4,11);
+}
+// ============ INTERACTION ============
+function closeDlg(){$('dialogue').style.display='none';}
+function talk(){let n=nearestNPC();if(!n)return;$('dlgName').textContent=n.name+' · neighbor';$('dlgText').textContent='“'+n.say+'”';$('dialogue').style.display='block';spawnHeart(n.x,n.y-30,'💬');setTimeout(closeDlg,6000);}
+function interact(){
+ if(P.driving){P.driving=false;P.speed=0;myCar.x=P.x;myCar.x=P.x;toast('🅿️ Parked. Car saved here.');saveGame();return;}
+ let nb=nearestBuilding();
+ if(nb){
+   let j=JOBS.find(j=>j.place===nb.type);
+   if(nb.type==='shop'){openShop();return;}
+   if(nb.type==='home'){S.energy=100;S.clock=7*60;toast('🌅 Rested at home! Day '+S.day+', energy full.');spawnHeart(P.x,P.y-30,'💤');saveGame();return;}
+   if(nb.type==='cafe'){if(S.money>=15){S.money-=15;S.energy=clamp(S.energy+22,0,100);toast('☕ Sunny Café! +22 energy. -$15');}else toast('💸 Café costs $15 — earn some money first at a job!');return;}
+   if(nb.type==='dealer'){openShop();return;}
+   if(j&&j.id===S.job){startShift(j);return;}
+   if(j){toast(j.icon+' '+j.name+'s work at '+nb.name+'. Press <b>J</b>, choose '+j.name+', then come back here!');openJobs();return;}
+   toast('🏢 '+nb.name+' — home to hundreds of city workers!');
+   return;
+ }
+ if(Math.hypot(P.x-myCar.x,P.y-myCar.y)<90){P.driving=true;P.carAngle=-Math.PI/2;P.speed=0;P.x=myCar.x;P.y=myCar.y;toast('🚗 Driving! WASD to drive, E to park.');return;}
+}
+function openJobs(){
+ let g=$('jobGrid');g.innerHTML='';
+ JOBS.forEach(j=>{let b=jobPlace(j.id);let pay=Math.round(j.pay*(1+(S.level-1)*0.15));let cur=S.job===j.id;
+  let d=document.createElement('div');d.className='card';
+  d.innerHTML='<div class="ico">'+j.icon+'</div><h3>'+j.name+'</h3><p>'+j.desc+'</p><div class="pay">$'+pay+' / shift'+(cur?' · ✅ current':'')+'</div><p>📍 '+b.name+'</p>';
+  let btn=document.createElement('button');btn.className='btn '+(cur?'':'primary');btn.textContent=cur?'Go to workplace →':'Take this job';
+  btn.onclick=()=>{S.job=j.id;saveGame();closeOverlay('jobsOverlay');updateHUD();toast(j.icon+' You are now a <b>'+j.name+'</b>! Follow the 💼 beacon / gold ring on the map to '+b.name+', press E to work.');};
+  d.appendChild(btn);
+  if(cur){let w=document.createElement('button');w.className='btn green';w.textContent='▶ Start shift now (needs to be at workplace)';w.onclick=()=>{closeOverlay('jobsOverlay');toast('Walk to the 💼 beacon at '+b.name+' and press E.');};d.appendChild(w);}
+  g.appendChild(d);});
+ $('jobsOverlay').style.display='flex';
+}
+function openShop(){
+ $('shopMoney').textContent='You have $'+Math.floor(S.money).toLocaleString();
+ let g=$('shopGrid');g.innerHTML='';
+ SHOP.forEach(it=>{let ownedCount=S.inv.filter(i=>i===it.id).length;let isCar=(it.id==='car2'||it.id==='car3');
+   let d=document.createElement('div');d.className='card';
+   d.innerHTML='<div class="ico">'+it.icon+'</div><h3>'+it.name+'</h3><p>'+it.desc+'</p><div class="pay">$'+it.price.toLocaleString()+'</div>';
+   let btn=document.createElement('button');btn.className='btn green';btn.textContent=S.money>=it.price?'Buy':'Need $'+it.price;btn.disabled=S.money<it.price||(isCar&&((it.id==='car2'&&S.carTier>=2)||(it.id==='car3'&&S.carTier>=3)));
+   if(isCar&&((it.id==='car2'&&S.carTier>=2)))btn.textContent='✅ Owned (current/better)';
+   btn.onclick=()=>{if(S.money<it.price)return toast('💸 Not enough money yet — work a shift!');S.money-=it.price;it.apply(S);if(!['food','coffee'].includes(it.id))S.inv.push(it.id);saveGame();updateHUD();toast('🎉 Bought '+it.icon+' <b>'+it.name+'</b>!');openShop();};
+   d.appendChild(btn);g.appendChild(d);});
+ let inv=$('invList');inv.innerHTML=S.inv.length?S.inv.map(id=>{let it=SHOP.find(s=>s.id===id);return '<span class="invchip">'+(it?it.icon+' '+it.name:id)+'</span>'}).join(''):'<span class="sub">Nothing yet — go earn some money! 💼</span>';
+ $('shopOverlay').style.display='flex';
+}
+// ============ WORK MINI-GAMES ============
+let mgTimer=null;
+function endShift(j,score){ // score 0..5
+ clearInterval(mgTimer);if(typeof mgRAF!=='undefined')cancelAnimationFrame(mgRAF);closeOverlay('workOverlay');
+ let base=j.pay*(1+(S.level-1)*0.15);let pay=Math.round(base*(0.4+score/5*0.9));
+ S.money+=pay;S.energy=clamp(S.energy-18,0,100);
+ let xpGain=12+score*5;S.xp+=xpGain;while(S.xp>=100){S.xp-=100;S.level++;toast('⭐ LEVEL UP! You are now level '+S.level+' — salaries increased!');}
+ saveGame();updateHUD();
+ toast(j.icon+' Shift done, '+S.name+'! Score '+score+'/5 · Earned <b>$'+pay+'</b> (+'+xpGain+' XP). Energy -18. Go spend it! 🛍️',4500);
+}
+// ============ SPORTS MINI-GAMES (canvas) ============
+let mgRAF=null;
+function mgStop(body){if(mgRAF)cancelAnimationFrame(mgRAF);mgRAF=null;clearInterval(mgTimer);mgTimer=null;if(body)body._hit=null;}
+function mgHeader(j,round,score,extra){return '<p style="text-align:center;font-weight:800">Attempt '+(round+1)+'/5 · ✅ '+score+' · '+extra+'</p><canvas class="mgCanvas" id="mgCv" width="640" height="400"></canvas>';}
+function mgBall(c,x,y,r,style){
+  c.save();c.translate(x,y);c.rotate(x*0.05);
+  c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=style||'#fff';c.fill();c.lineWidth=Math.max(1.5,r*0.12);c.strokeStyle='#223';c.stroke();
+  if(style!=='#e8722a'){c.beginPath();for(let i=0;i<5;i++){let a=i/5*Math.PI*2;x_ang(a,r);}c.fillStyle='#111';}
+  c.restore();
+  function x_ang(a,r){let px=Math.cos(a)*r*.55,py=Math.sin(a)*r*.55;c.moveTo(px,py);c.arc(px,py,r*.32,a,a+4);}
+}
+function mgPerson(c,x,y,s,col,skin){ // simple realistic-ish player: head, torso, legs
+  c.save();c.translate(x,y);c.scale(s,s);
+  c.fillStyle=skin||'#e8b08a';c.beginPath();c.arc(0,-34,9,0,7);c.fill(); // head
+  c.fillStyle='#3a2415';c.beginPath();c.arc(0,-38,9,Math.PI,0);c.fill(); // hair
+  c.fillStyle=col;c.fillRect(-10,-26,20,28); // torso/jersey
+  c.fillStyle='#fff';c.fillRect(-10,-26,20,5);
+  c.strokeStyle=col;c.lineWidth=7;c.beginPath();c.moveTo(-9,-20);c.lineTo(-17,-4);c.moveTo(9,-20);c.lineTo(17,-6);c.stroke(); // arms
+  c.strokeStyle='#222';c.lineWidth=8;c.beginPath();c.moveTo(-5,2);c.lineTo(-7,26);c.moveTo(5,2);c.lineTo(8,26);c.stroke(); // legs
+  c.restore();
+}
+// ---- SOCCER: ProKick-style penalties ----
+function playSoccer(j,body){
+  $('workSub').textContent='⚽ PENALTY KICK! 1) Stop the moving target with SPACE/click (aim)  2) then stop the power meter in the sweet spot. Beat the keeper!';
+  let round=0,score=0;
+  function roundStart(){
+    if(round>=5)return endShift(j,score);
+    body.innerHTML=mgHeader(j,round,score,'Goals')+'<div class="powwrap"><div class="powfill" id="powFill" style="width:0%"></div></div><button class="btn primary" id="mgBtn" style="font-size:17px;padding:12px 26px">🎯 Lock Aim</button><p style="text-align:center;margin-top:8px;color:#aebadd" id="mgHint">Aim moves around the goal — press SPACE / tap when it is in a corner!</p>';
+    let cv=body.querySelector('#mgCv'),c=cv.getContext('2d'),btn=body.querySelector('#mgBtn'),pow=body.querySelector('#powFill'),hint=body.querySelector('#mgHint');
+    mgStop(body);
+    const GX=85,GY=62,GW=470,GH=185; // goal rect
+    let phase='aim',t0=performance.now(),aim={x:320,y:150},power=0,pdir=1,shot=null,keeper={x:320,y:0,dx:0,dy:0,dive:0},result='',resultT=0;
+    let diveTarget={x:320,y:140};
+    function draw(now){
+      if($('workOverlay').style.display!=='flex')return;
+      let t=(now-t0)/1000;
+      // crowd
+      c.fillStyle='#16264d';c.fillRect(0,0,640,400);
+      for(let i=0;i<260;i++){let cx=(i*47)%640,cy=(i*29)%58;c.fillStyle=['#e11d48','#ffd166','#3b82f6','#22c55e','#f8fafc'][i%5];c.beginPath();c.arc(cx,8+cy,4,0,7);c.fill();}
+      c.fillStyle='#ffe08a';c.font='bold 15px system-ui';c.textAlign='center';c.fillText('🏆 GRAND PENALTY SHOOTOUT 🏆',320,22);
+      // pitch
+      let gr=c.createLinearGradient(0,220,0,400);gr.addColorStop(0,'#2f9e4f');gr.addColorStop(1,'#14632e');c.fillStyle=gr;c.fillRect(0,245,640,155);
+      c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=3;c.beginPath();c.ellipse(320,400,210,55,0,Math.PI,0);c.stroke();
+      // goal + net
+      c.fillStyle='rgba(10,20,40,.55)';c.fillRect(GX,GY,GW,GH);
+      c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1;
+      for(let x=GX+18;x<GX+GW;x+=22){c.beginPath();c.moveTo(x,GY);c.lineTo(x,GY+GH);c.stroke();}
+      for(let y=GY+18;y<GY+GH;y+=22){c.beginPath();c.moveTo(GX,y);c.lineTo(GX+GW,y);c.stroke();}
+      c.lineWidth=7;c.strokeStyle='#f8fafc';c.strokeRect(GX,GY,GW,GH);
+      // keeper (before dive sways; during shot dives)
+      let kx=320+Math.sin(t*2.2)*55*(phase==='shot'?0:1)+keeper.dx, ky=205+keeper.dy;
+      if(phase==='shot'){kx=320+(diveTarget.x-320)*keeper.dive;ky=205+(diveTarget.y-200)*0.55*keeper.dive-keeper.dive*18;}
+      c.save();c.translate(kx,ky);if(phase==='shot')c.rotate((diveTarget.x-320)/600);
+      c.fillStyle='#f4c542';c.beginPath();c.arc(0,-52,11,0,7);c.fill();
+      c.fillStyle='#b45309';c.fillRect(-13,-44,26,12);
+      c.fillStyle='#facc15';rr2(c,-14,-34,28,36,6);c.fill();
+      c.strokeStyle='#facc15';c.lineWidth=9;c.beginPath();c.moveTo(-12,-28);c.lineTo(-34,-12-keeper.dive*14);c.moveTo(12,-28);c.lineTo(34,-16+keeper.dive*10);c.stroke();
+      c.fillStyle='#fff';c.beginPath();c.arc(-36,-12-keeper.dive*14,8,0,7);c.arc(36,-16+keeper.dive*10,8,0,7);c.fill(); // gloves
+      c.strokeStyle='#111827';c.lineWidth=10;c.beginPath();c.moveTo(-6,2);c.lineTo(-12,34);c.moveTo(6,2);c.lineTo(12,34);c.stroke();
+      c.restore();
+      // aim target
+      if(phase==='aim'){
+        aim.x=320+Math.sin(t*1.9)*225; aim.y=GY+GH/2+Math.cos(t*2.7)*62;
+        c.strokeStyle='#ffd166';c.lineWidth=4;c.beginPath();c.arc(aim.x,aim.y,17,0,7);c.stroke();
+        c.beginPath();c.arc(aim.x,aim.y,4,0,7);c.fillStyle='#ffd166';c.fill();
+        c.beginPath();c.moveTo(aim.x-26,aim.y);c.lineTo(aim.x-20,aim.y);c.moveTo(aim.x+20,aim.y);c.lineTo(aim.x+26,aim.y);c.moveTo(aim.x,aim.y-26);c.lineTo(aim.x,aim.y-20);c.moveTo(aim.x,aim.y+20);c.lineTo(aim.x,aim.y+26);c.stroke();
+      }
+      // ball
+      let bx=320,by=352,br=22;
+      if(phase==='shot'&&shot){let p=clamp(shot.p,0,1);bx=320+(shot.x-320)*p;by=352+(shot.y-352)*p-Math.sin(p*Math.PI)*35;br=22-13*p;}
+      mgBall(c,bx,by,br,'#f8fafc');
+      c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(bx, by+br+3, br*0.9,5,0,0,7);c.fill();
+      if(result){c.font='900 44px system-ui';c.strokeStyle='#000';c.lineWidth=8;c.textAlign='center';c.strokeText(result,320,300);c.fillStyle=result==='GOAL! ⚽🥅'?'#4ade80':(result.includes('SAVED')?'#f87171':'#facc15');c.fillText(result,320,300);}
+      mgRAF=requestAnimationFrame(draw);
+    }
+    function lockAim(){
+      phase='power';btn.textContent='🦵 KICK!';hint.textContent='Now stop the POWER meter in the green sweet spot (55–85%)!';
+      pow.parentElement.style.background='linear-gradient(90deg,#38bdf8 0 55%,#22c55e 55% 85%,#e11d48 85% 100%)';
+      body._hit=kick;
+    }
+    function kick(){
+      body._hit=null;phase='shot';btn.disabled=true;hint.textContent='He shoots…!';
+      let p=power;
+      let over=p>93, weak=p<35, perfect=p>=55&&p<=85;
+      // keeper chooses a dive zone
+      let zones=[{x:150,y:120},{x:320,y:115},{x:490,y:120},{x:170,y:200},{x:470,y:200}];
+      let z=pick(zones);diveTarget={x:z.x,y:z.y};
+      let corner=Math.abs(aim.x-320)>165;
+      let distK=Math.hypot(aim.x-z.x,(aim.y-z.y)*1.3);
+      let saved=!over&&distK<125&&(weak||!perfect||!corner);
+      if(perfect&&corner&&p>68)saved=false; // rocket into corner = unsavable
+      shot={x:aim.x,y:over?GY-28:aim.y,p:0};
+      let t0s=performance.now();
+      (function anim(now){let pr=(now-t0s)/600;shot.p=pr;keeper.dive=clamp(pr*1.2,0,1);
+        if(pr<1&&$('workOverlay').style.display==='flex')requestAnimationFrame(anim);})(t0s);
+      setTimeout(()=>{
+        if(over){result='SKIED OVER! 😱';}
+        else if(saved){result='SAVED! 🧤';}
+        else{result='GOAL! ⚽🥅';score++;}
+        resultT=nowStill();
+        setTimeout(()=>{round++;roundStart();},1150);
+      },620);
+      function nowStill(){return performance.now();}
+    }
+    btn.onclick=()=>{if(phase==='aim')lockAim();else if(phase==='power')kick();};
+    body._hit=lockAim;
+    cv.onclick=e=>{btn.onclick();};
+    // power meter animation in draw loop via interval
+    clearInterval(mgTimer);mgTimer=setInterval(()=>{if(phase==='power'){power+=pdir*3.4;if(power>100){power=100;pdir=-1}if(power<0){power=0;pdir=1}pow.style.width=power+'%';}},16);
+    mgRAF=requestAnimationFrame(draw);
+  }
+  roundStart();
+}
+function rr2(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
+// ---- BASKETBALL: Dunkin-Hoops-style shooting ----
+function playBasketball(j,body){
+  $('workSub').textContent='🏀 SHOOT! Stop the power meter in the GREEN arc zone, then watch your shot fly (or dunk it!). 5 shots.';
+  let round=0,score=0;
+  function roundStart(){
+    if(round>=5)return endShift(j,score);
+    let ideal=66-round*3,greenW=Math.max(10,20-round*2);
+    body.innerHTML=mgHeader(j,round,score,'Baskets')+'<div class="powwrap" style="background:linear-gradient(90deg,#38bdf8 0 '+(ideal-greenW)+'%,#22c55e '+(ideal-greenW)+'% '+(ideal+greenW)+'%,#e11d48 '+(ideal+greenW)+'% 100%)"><div class="powfill" id="powFill" style="width:0%"></div></div><button class="btn primary" id="mgBtn" style="font-size:17px;padding:12px 26px">🏀 SHOOT!</button><p style="text-align:center;margin-top:8px;color:#aebadd" id="mgHint">Stop the meter in the green — perfect power = swish!</p>';
+    let cv=body.querySelector('#mgCv'),c=cv.getContext('2d'),btn=body.querySelector('#mgBtn'),pow=body.querySelector('#powFill'),hint=body.querySelector('#mgHint');
+    mgStop(body);
+    const HOOP={x:505,y:132};
+    let phase='aim',power=0,pdir=1,shotP=-1,shot={};
+    function draw(now){
+      if($('workOverlay').style.display!=='flex')return;
+      let t=now/1000;
+      // arena
+      c.fillStyle='#1b1035';c.fillRect(0,0,640,400);
+      for(let i=0;i<180;i++){c.fillStyle=['#7c3aed','#e11d48','#f59e0b','#3b82f6'][i%4];c.beginPath();c.arc((i*53)%640,12+(i*31)%90,4,0,7);c.fill();}
+      c.fillStyle='#ffd166';c.font='900 17px system-ui';c.textAlign='center';c.fillText('⭐ DUNKIN HOOPS ARENA ⭐',320,24);
+      // court
+      c.fillStyle='#b96a32';c.fillRect(0,300,640,100);
+      c.fillStyle='#d18a4a';c.fillRect(0,300,640,16);
+      c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=3;c.beginPath();c.ellipse(320,352,120,26,0,0,7);c.stroke();
+      c.beginPath();c.moveTo(430,300);c.lineTo(430,400);c.stroke();
+      // backboard + rim + net
+      c.fillStyle='#e8eefc';c.fillRect(HOOP.x+22,58,10,86);
+      c.strokeStyle='#ff5a3c';c.lineWidth=5;c.strokeRect(HOOP.x-6,64,62,46);
+      c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(HOOP.x+6,80,38,24);
+      c.beginPath();c.ellipse(HOOP.x+25,HOOP.y,30,8,0,0,7);c.strokeStyle='#ff6b35';c.lineWidth=5;c.stroke();
+      c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=2;
+      for(let i=-2;i<=2;i++){c.beginPath();c.moveTo(HOOP.x+25+i*11,HOOP.y+4);c.lineTo(HOOP.x+25+i*7,HOOP.y+34);c.stroke();}
+      // player
+      let crouch=phase==='aim'?Math.sin(t*3)*3:0;
+      mgPerson(c,135,262+crouch,1.35,'#e11d48');
+      c.fillStyle='#fff';c.font='bold 13px system-ui';c.fillText('YOU 🏀',135,238+crouch);
+      // defender waving arms
+      mgPerson(c,300,268,1.3,'#2563eb');
+      c.strokeStyle='#2563eb';c.lineWidth=7;c.beginPath();c.moveTo(288,238);c.lineTo(278,205+Math.sin(t*6)*8);c.moveTo(312,238);c.lineTo(322,205-Math.sin(t*6)*8);c.stroke();
+      // ball path
+      let bx=168,by=232+crouch,br=17;
+      if(shotP>=0){
+        let p=clamp(shotP,0,1);
+        let x0=168,y0=232,x1=shot.tx,y1=shot.ty,peak=shot.peak;
+        bx=(1-p)*(1-p)*x0+2*(1-p)*p*((x0+x1)/2)+p*p*x1;
+        by=(1-p)*(1-p)*y0+2*(1-p)*p*peak+p*p*y1;
+        if(shot.made&&p>0.82){by=y1+(p-0.82)*150;bx=x1+(p-0.82)*16;}
+        if(shot.rim&&p>0.8){by=y1+Math.abs(Math.sin(p*22))*10*(1-p);}
+        br=17-3*p;
+      }
+      mgBall(c,bx,by,br,'#e8722a');
+      if(shotP>=0&&shot.label){c.font='900 38px system-ui';c.textAlign='center';c.strokeStyle='#000';c.lineWidth=7;c.strokeText(shot.label,320,120);c.fillStyle=shot.made?'#4ade80':'#f87171';c.fillText(shot.label,320,120);}
+      mgRAF=requestAnimationFrame(draw);
+    }
+    function shoot(){
+      body._hit=null;phase='shot';btn.disabled=true;
+      let err=power-ideal;
+      let made=Math.abs(err)<=greenW;
+      let onRim=!made&&Math.abs(err)<=greenW+9;
+      shot={made:made,rim:onRim,tx:HOOP.x+25+(made?0:err*3.4),ty:HOOP.y-4,peak:Math.min(232,HOOP.y-70)-Math.abs(err)*1.2,label:''};
+      if(Math.abs(err)<greenW*0.45)shot.label='SWISH! Nothing but net 🔥';
+      else if(made)shot.label='BUCKET! 🏀';
+      else if(onRim)shot.label='OFF THE RIM!';
+      else shot.label=err<0?'TOO WEAK!':'TOO STRONG!';
+      if(made)score++;
+      let t0s=performance.now();
+      (function anim(now){shotP=(now-t0s)/780;if(shotP<1&&$('workOverlay').style.display==='flex')requestAnimationFrame(anim);})(t0s);
+      setTimeout(()=>{round++;roundStart();},1300);
+    }
+    btn.onclick=shoot;body._hit=shoot;cv.onclick=shoot;
+    clearInterval(mgTimer);mgTimer=setInterval(()=>{if(phase==='aim'){power+=pdir*3.1;if(power>100){power=100;pdir=-1}if(power<0){power=0;pdir=1}pow.style.width=power+'%';}},16);
+    mgRAF=requestAnimationFrame(draw);
+  }
+  roundStart();
+}
+// ---- BASEBALL: timed swing at the pitch ----
+function playBaseball(j,body){
+  $('workSub').textContent='⚾ BATTING! The pitch comes in fast — press SWING (or SPACE) exactly as the ball reaches the plate. Perfect = HOME RUN!';
+  let round=0,score=0;
+  function roundStart(){
+    if(round>=5)return endShift(j,score);
+    body.innerHTML=mgHeader(j,round,score,'Hits')+'<button class="btn primary" id="mgBtn" style="font-size:18px;padding:12px 30px">🏏 SWING!</button><p style="text-align:center;margin-top:8px;color:#aebadd" id="mgHint">Wait for the pitch… swing when the ball is big & in the zone!</p>';
+    let cv=body.querySelector('#mgCv'),c=cv.getContext('2d'),btn=body.querySelector('#mgBtn'),hint=body.querySelector('#mgHint');
+    mgStop(body);
+    let phase='pitch',swung=false,result='',tStart=performance.now(),speed=1050-round*70;
+    let target={x:320+R(-38,38),y:205+R(-34,34)};
+    let batAngle=-1.9,fly=0,flyKind='';
+    function draw(now){
+      if($('workOverlay').style.display!=='flex')return;
+      let t=(now-tStart)/speed;
+      // stadium outfield
+      let gr=c.createLinearGradient(0,0,0,400);gr.addColorStop(0,'#0d2b52');gr.addColorStop(0.45,'#1e6b3a');gr.addColorStop(1,'#7a4a21');c.fillStyle=gr;c.fillRect(0,0,640,400);
+      c.fillStyle='#ffd166';c.font='900 16px system-ui';c.textAlign='center';c.fillText('⚾ BASEBALL PARK — AT BAT ⚾',320,24);
+      c.fillStyle='#2c9e4f';c.beginPath();c.ellipse(320,150,250,62,0,0,7);c.fill();
+      c.fillStyle='#c99a5b';c.beginPath();c.ellipse(320,150,78,24,0,0,7);c.fill();
+      // pitcher
+      mgPerson(c,320,138,0.62,'#e11d48');
+      c.fillStyle='#fff';c.font='bold 11px system-ui';c.fillText('PITCHER',320,168);
+      // strike zone
+      c.strokeStyle='#ffd166';c.lineWidth=3;c.setLineDash([7,5]);c.strokeRect(allowed.x0,allowed.y0,allowed.w,allowed.h);c.setLineDash([]);
+      c.fillStyle='#ffd166';c.font='bold 12px system-ui';c.fillText('STRIKE ZONE',320,allowed.y0-9);
+      // batter (foreground left) with bat
+      let bx=150,by=300;
+      mgPerson(c,bx,by,1.5,'#2563eb');
+      c.save();c.translate(bx+16,by-38);c.rotate(batAngle);
+      c.fillStyle='#d8a35a';c.fillRect(0,-5,86,10);c.restore();
+      c.fillStyle='#fff';c.font='bold 13px system-ui';c.fillText('YOU 🔵',bx,by-78);
+      // catcher hint right
+      mgPerson(c,478,318,1.05,'#111827');
+      // ball
+      let p=phase==='pitch'?clamp(t,0,1):1;
+      let ballX=320+(target.x-320)*p, ballY=150+(target.y-150)*p, br=4+22*p;
+      if(phase==='done'&&flyKind){
+        let fp=clamp(fly,0,1);
+        if(flyKind==='HR'){ballX=360+fp*230;ballY=target.y-fp*170;br=26-fp*18;}
+        else if(flyKind==='hit'){ballX=target.x+fp*190;ballY=target.y-fp*95;br=26-fp*13;}
+        else if(flyKind==='foul'){ballX=target.x-fp*220;ballY=target.y-fp*70;br=26-fp*12;}
+      }
+      if(phase==='pitch'||phase==='done')mgBall(c,ballX,ballY,br,'#f8fafc');
+      if(result){c.font='900 40px system-ui';c.strokeStyle='#000';c.lineWidth=8;c.textAlign='center';c.strokeText(result,320,86);c.fillStyle=result.includes('HOME RUN')?'#4ade80':(result.includes('STRIKE')?'#f87171':'#facc15');c.fillText(result,320,86);}
+      if(phase==='pitch'&&t>=1&&!swung){swung=true;finish('called');}
+      mgRAF=requestAnimationFrame(draw);
+    }
+    const allowed={x0:320-58,y0:205-52,w:116,h:104};
+    function swing(){
+      if(swung||phase!=='pitch')return;swung=true;body._hit=null;btn.disabled=true;
+      batAngle=0.7;
+      let t=(performance.now()-tStart)/speed;
+      let kind,lab;
+      if(t>=0.80&&t<=0.95){kind='HR';lab='💥 HOME RUN!!!';score++;}
+      else if(t>=0.66&&t<0.80){kind='hit';lab='✅ BASE HIT!';score++;}
+      else if(t>0.95&&t<=1.05){kind='foul';lab='FOUL BALL';}
+      else{kind='';lab='WHIFF! Swing and a miss 😖';}
+      finish(kind,lab);
+    }
+    function finish(kind,lab){
+      if(phase==='done')return;phase='done';body._hit=null;btn.disabled=true;
+      if(kind==='called'){result='CALLED STRIKE 👀';hint.textContent='Too slow! Swing as the pitch arrives.';}
+      else{result=lab;hint.textContent=kind==='HR'?'OUTTA HERE! ⚾🚀':kind==='hit'?'Nice rip!':'';}
+      flyKind=kind;let ft=performance.now();
+      (function anim(now){fly=(now-ft)/650;batAngle=-1.9+2.6*clamp(fly*1.6,0,1);if(fly<1&&$('workOverlay').style.display==='flex')requestAnimationFrame(anim);})(ft);
+      setTimeout(()=>{round++;roundStart();},1350);
+    }
+    btn.onclick=swing;body._hit=swing;cv.onclick=swing;
+    mgRAF=requestAnimationFrame(draw);
+  }
+  roundStart();
+}
+
+function startShift(j){
+ if(S.energy<12){toast('😴 Too tired to work! Rest at home 🏠 or buy food/coffee.');return;}
+ $('workOverlay').style.display='flex';
+ $('workTitle').textContent=j.icon+' '+j.name+' Shift';
+ let body=$('workBody');
+ if(j.game==='doctor'){
+   $('workSub').textContent='Treat 5 patients. Match each symptom to the right treatment!';
+   let cases=[['🤒 Fever & cough','💊 Medicine'],['🦴 Broken arm','🩹 Cast & bandage'],['🤕 Headache','💊 Medicine'],['❤️ Chest pain','🚑 Surgery'],['🌡️ High fever','💊 Medicine'],['🦷 Toothache','🪥 Dentist care'],['🤢 Stomach ache','🥣 Soup & rest'],['👁️ Sore eyes','👓 Eye drops']];
+   let idx=0,score=0;
+   function show(){if(idx>=5)return endShift(j,score);
+     let c=cases[idx];let opts=[c[1],'💊 Medicine','🩹 Cast & bandage','🚑 Surgery'].filter((v,i,a)=>a.indexOf(v)===i);opts.sort(()=>Math.random()-.5);
+     body.innerHTML='<p style="text-align:center;font-weight:800">Patient '+(idx+1)+'/5 · Successes: '+score+'</p><div class="patient"><b>'+c[0]+'</b><br>What does this patient need?</div><div id="docOpts"></div>';
+     let box=body.querySelector('#docOpts');
+     (()=>{let pool=['💊 Medicine','🩹 Cast & bandage','🚑 Surgery','🥣 Soup & rest','🪥 Dentist care','👓 Eye drops'].filter(v=>v!==c[1]);return [c[1],pool[RI(0,2)],pool[RI(3,5)]].filter((v,i,a)=>a.indexOf(v)===i).sort(()=>Math.random()-.5);})().forEach(o=>{let b=document.createElement('button');b.className='btn blue';b.textContent=o;b.onclick=()=>{if(o===c[1]){score++;toast('✅ Correct treatment! Patient '+c[0]+' feels better.');}else toast('❌ Not right for '+c[0]+'.');idx++;show();};box.appendChild(b);});
+   }show();return;
+ }
+ if(j.game==='fires'){
+   $('workSub').textContent='🔥 Click every fire to spray it out! Put out all fires before they spread (20s). 5 firefighters rounds = score as fires left!';
+   let firesLeft=10,score=5;
+   body.innerHTML='<p style="text-align:center;font-weight:800">Fires remaining: <span id="fireN">10</span> · ⏱️ <span id="fireT">20</span>s</p><div class="firegrid" id="fg"></div><p style="text-align:center">🧯 Click fires! Clicking 10 earns the bonus.</p>';
+   let cells=[];let fg=body.querySelector('#fg');
+   for(let i=0;i<12;i++){let c=document.createElement('div');c.className='firecell';c.textContent= i<10?'🔥':'⬛';if(i<10)c.classList.add('on');c.onclick=()=>{if(!c.classList.contains('on'))return;c.classList.remove('on');c.textContent='💧';firesLeft--;body.querySelector('#fireN').textContent=firesLeft;if(firesLeft<=0)endShift(j,5);};fg.appendChild(c);cells.push(c);}
+   let t=20;mgTimer=setInterval(()=>{t--;let el=body.querySelector('#fireT');if(el)el.textContent=t;if(t<=0){clearInterval(mgTimer);endShift(j,Math.max(0,5-Math.ceil(firesLeft/2)));}},1000);
+   return;
+ }
+ if(j.game==='soccer'){playSoccer(j,body);return;}
+ if(j.game==='basketball'){playBasketball(j,body);return;}
+ if(j.game==='baseball'){playBaseball(j,body);return;}
+ // timing games (others)
+ $('workSub').textContent='Stop the marker in the GREEN zone! 5 attempts. Green=center=perfect.';
+ let round=0,score=0,pos=0,dir=1,speed=2.2;
+ function show(){
+   if(round>=5)return endShift(j,score);
+   body.innerHTML='<p style="text-align:center;font-weight:800">Attempt '+(round+1)+'/5 · Score: '+score+' ⭐</p><div class="mg-obj" id="mgObj">'+j.obj+'</div><div class="mg-track"><div class="mg-marker" id="mgM"></div></div><button class="btn primary" id="mgBtn" style="font-size:18px;padding:13px 30px">'+j.verb+'</button><p style="text-align:center;margin-top:10px;color:#aebadd">Press SPACE or click the button in the green!</p>';
+   pos=0;dir=1;speed=2+round*0.5;let marker=body.querySelector('#mgM'),obj=body.querySelector('#mgObj');
+   clearInterval(mgTimer);
+   mgTimer=setInterval(()=>{pos+=dir*speed*1.6;if(pos>98){pos=98;dir=-1}if(pos<0){pos=0;dir=1}marker.style.left=pos+'%';obj.style.transform='translateX('+((pos-50)*3)+'px) rotate('+(pos-50)+'deg)';},16);
+   function hit(){clearInterval(mgTimer);let s=pos>=42&&pos<=58?1:0;if(s){score++;obj.textContent='⭐';toast('🎯 Perfect! +1');}else obj.textContent='💨';round++;setTimeout(show,650);}
+   body.querySelector('#mgBtn').onclick=hit;
+   body._hit=hit;
+ }
+ show();
+ // spacebar support
+ let h=e=>{if(e.code==='Space'&&$('workOverlay').style.display==='flex'&&body._hit){e.preventDefault();let f=body._hit;body._hit=null;f();}};addEventListener('keydown',h);
+ let oldClose=$('workOverlay').querySelector('.closeX').onclick; // cleanup handled by removal below
+}
+// ============ INPUT ============
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ if(!started)return;
+ if(k==='e')interact(); else if(k==='f'){P.driving?interact():talk();} else if(k==='j')openJobs(); else if(k==='m')openShop(); else if(k==='escape'){document.querySelectorAll('.overlay').forEach(o=>{if(o.id!=='startOverlay')o.style.display='none';});closeDlg();}
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+$('mobE').onclick=()=>interact();$('mobF').onclick=()=>talk();
+// joystick
+(function(){let joy=$('joy'),stick=$('stick'),active=false;
+ function set(e){let r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let t=e.touches?e.touches[0]:e;let dx=t.clientX-cx,dy=t.clientY-cy;let m=Math.hypot(dx,dy);let max=36;if(m>max){dx=dx/m*max;dy=dy/m*max;}stick.style.left=(34+dx)+'px';stick.style.top=(34+dy)+'px';joyVec.x=dx/max;joyVec.y=dy/max;}
+ joy.addEventListener('touchstart',e=>{active=true;set(e);e.preventDefault();},{passive:false});
+ joy.addEventListener('touchmove',e=>{if(active)set(e);e.preventDefault();},{passive:false});
+ addEventListener('touchend',()=>{active=false;joyVec={x:0,y:0};stick.style.left='34px';stick.style.top='34px';});
+})();
+// ============ START ============
+function startGame(cont){
+ if(cont&&loadGame()){/* loaded */}
+ else{S=defaultState(($('nameInput').value||'Alex').trim()||'Alex');P.x=430;P.y=470;myCar.x=430;myCar.y=545;}
+ if(!S)S=defaultState('Alex');
+ // re-apply owned shirt etc already in S
+ started=true;closeOverlay('startOverlay');updateHUD();saveGame();
+ toast('👋 Welcome to New Metropolis, <b>'+S.name+'</b>! Walk with WASD. Your car is parked by your house (glowing). Press <b>J</b> to pick a job — try Firefighter 🚒 or Doctor 🩺!',6000);
+}
+let last=performance.now();
+function loop(now){let dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+setInterval(()=>{if(started&&S)saveGame();},15000);
+</script></body></html>
