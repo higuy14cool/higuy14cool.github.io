@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>New Metropolis — City Life</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="City Life">
+
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:#0b1020;color:#fff;overflow:hidden}
@@ -93,10 +102,12 @@ select,input[type=text]{background:#0d1730;color:#fff;border:1px solid #334;bord
 <button class="btn primary" onclick="closeOverlay('helpOverlay')">▶ Start exploring</button></div></div>
 
 <div class="overlay" id="startOverlay" style="display:flex"><div class="panel" style="text-align:center;width:min(560px,97vw)">
-<div style="font-size:64px">🏙️🚗⚽</div><h1>New Metropolis</h1><p class="sub">A realistic city-life game. Live in a giant city, meet people, drive cars,<br>work as a firefighter, doctor or pro athlete — and earn money!</p>
+<img src="icons/icon-512.png" alt="New Metropolis app icon" style="width:118px;height:118px;border-radius:26px;box-shadow:0 10px 34px rgba(0,0,0,.5);margin-bottom:6px"><h1>New Metropolis</h1><p class="sub">A realistic city-life game. Live in a giant city, meet people, drive cars,<br>work as a firefighter, doctor or pro athlete — and earn money!</p>
 <label>Your name: <input type="text" id="nameInput" value="Alex" maxlength="16"></label><br><br>
 <button class="btn primary" style="font-size:18px;padding:13px 28px" onclick="startGame()">▶ Start Life</button>
 <button class="btn blue" onclick="startGame(true)">↩ Continue saved life</button>
+<button class="btn" id="installBtn" style="display:none">📱 Install App</button>
+<p class="sub" id="iosHint" style="display:none;margin-top:10px;font-size:13px">📱 To install: tap Share ⬆️ → “Add to Home Screen”</p>
 <p class="sub" style="margin-top:12px;font-size:12px">WASD move · E interact/drive · F talk · J jobs · M shop</p></div></div>
 <script>
 // ============ WORLD ============
@@ -794,4 +805,12 @@ let last=performance.now();
 function loop(now){let dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 setInterval(()=>{if(started&&S)saveGame();},15000);
+
+// ============ PWA (installable app) ============
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;const b=document.getElementById('installBtn');if(b)b.style.display='inline-block';});
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='installBtn'&&deferredInstall){deferredInstall.prompt();deferredInstall.userChoice.then(()=>{deferredInstall=null;document.getElementById('installBtn').style.display='none';});}});
+window.addEventListener('appinstalled',()=>{const b=document.getElementById('installBtn');if(b)b.style.display='none';});
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.navigator.standalone){document.addEventListener('DOMContentLoaded',()=>{const h=document.getElementById('iosHint');if(h)h.style.display='block';});}
 </script></body></html>
